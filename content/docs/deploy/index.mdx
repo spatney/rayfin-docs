@@ -18,12 +18,14 @@ Use [Develop locally](/docs/start/develop-locally) for the inner loop. `npm run 
 - **[Fabric apps](/docs/deploy/fabric-apps)** — item model, prerequisites, child services, permissions, and capacity readiness.
 - **[Deploying with rayfin up](/docs/deploy/rayfin-up)** — full deploy workflow, flags, dry-run behavior, and deployment metadata.
 - **[Deployment pipelines](/docs/deploy/deployment-pipelines)** — promote pre-built Fabric AppBackend artifacts between Fabric stages.
-- **[Secrets](/docs/deploy/secrets)** — store and apply secret values.
-- **[Observability](/docs/deploy/observability)** — opt-in application telemetry with Application Insights. [New in 2.0](/docs/reference/changelog#rayfin-20) [Experimental](/docs/reference/changelog#feature-status)
 - **[Environments and configuration](/docs/deploy/environments)** — files, variables, and active deployments.
 - **[Capacity and billing](/docs/deploy/pricing)** — which Fabric operations consume CUs.
 - **[Pro workspaces](/docs/deploy/pro-workspaces)** — deploy without Fabric capacity to a Pro workspace, for apps that qualify. [New in 2.1](/docs/reference/changelog#rayfin-21) [Experimental](/docs/reference/changelog#feature-status)
 - **[Deployment troubleshooting](/docs/deploy/troubleshooting)** — exact errors and fixes.
+
+Secret values are set on the deployed app, but you manage them alongside the functions that
+read them; see [Secrets](/docs/functions/secrets). To watch a deployed app, see
+[Observability](/docs/observability).
 
 ```prompt title="Check my Rayfin deployment setup"
 Inspect my Rayfin project before deployment. Read rayfin/rayfin.yml, package.json, and rayfin/.deployments.json if present. Tell me which Fabric workspace and item `npx rayfin up` will target, whether static hosting, Functions, and Storage are enabled, and whether I should use `npm run dev`, `npx rayfin up`, or a narrower subcommand such as `npx rayfin up db apply` or `npx rayfin up storage apply` for the change I am making.

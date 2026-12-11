@@ -5,8 +5,6 @@
     "fabric-apps",
     "rayfin-up",
     "deployment-pipelines",
-    "secrets",
-    "observability",
     "environments",
     "pricing",
     "pro-workspaces",

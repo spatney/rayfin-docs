@@ -121,7 +121,7 @@ export function applicationInsightsConnectionString(client: AppClient): string |
 The client only exposes the value; it does not start telemetry. Do not pass a source-stage
 connection string to `resolveRayfinConfig()` as a default in a promoted app, or a target
 stage without telemetry falls back to the source stage's destination. See
-[Observability](/docs/deploy/observability) for setup.
+[Observability](/docs/observability) for setup.
 
 > [!WARNING]
 > Observability is experimental. The connection string appears only after Fabric
@@ -152,5 +152,5 @@ with `RayfinClient.create` and `browserSession({ storage: true })` from
 
 - [Deploying with rayfin up](/docs/deploy/rayfin-up)
 - [Static hosting](/docs/hosting)
-- [Observability](/docs/deploy/observability)
+- [Observability](/docs/observability)
 - [Fabric CI/CD documentation](https://learn.microsoft.com/en-us/fabric/cicd/)

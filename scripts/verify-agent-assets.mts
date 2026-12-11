@@ -40,6 +40,7 @@ async function main() {
 
   await checkMirrors(htmlRoutes);
   await checkRootAssets();
+  const redirects = await checkRedirects(htmlRoutes);
   await checkBundles();
   await checkLlmsCoverage(htmlRoutes);
   await checkSitemap(htmlRoutes);
@@ -54,6 +55,7 @@ async function main() {
   console.log(`[verify-agent] ${htmlRoutes.length} docs pages, all mirrors valid`);
   console.log('[verify-agent] llms.txt, llms-full.txt, section bundles, AGENTS.md, sitemap.xml, robots.txt present');
   console.log('[verify-agent] sitemap locations match canonical URLs');
+  console.log(`[verify-agent] ${redirects} redirects land on shipped pages`);
 }
 
 /** Every rendered docs page, as a site route: /docs, /docs/data/querying, ... */
@@ -136,6 +138,7 @@ async function checkRootAssets() {
     'robots.txt',
     'staticwebapp.config.json',
     '_headers',
+    '_redirects',
   ];
 
   for (const name of required) {
@@ -152,6 +155,36 @@ async function checkRootAssets() {
   if (existsSync(path.join(OUT, 'llms.mdx'))) {
     errors.push('out/llms.mdx was not cleaned up by emit-agent-assets');
   }
+}
+
+/**
+ * A redirect must land on a page that shipped, and must not shadow one: a page that
+ * still renders at a redirected route would become unreachable.
+ */
+async function checkRedirects(routes: string[]): Promise<number> {
+  const configPath = path.join(OUT, 'staticwebapp.config.json');
+  if (!existsSync(configPath)) return 0;
+
+  const config = JSON.parse(await readFile(configPath, 'utf8')) as {
+    routes?: { route: string; redirect?: string }[];
+  };
+  const pages = new Set(routes);
+  let count = 0;
+
+  for (const { route, redirect } of config.routes ?? []) {
+    if (!redirect) continue;
+    count += 1;
+
+    const landed = redirect.endsWith('.md')
+      ? existsSync(path.join(OUT, redirect.replace(/^\//, '')))
+      : pages.has(redirect);
+    if (!landed) errors.push(`redirect ${route} -> ${redirect} points at a page that did not ship`);
+
+    const source = route.replace(/\/$/, '').replace(/\.md$/, '');
+    if (pages.has(source)) errors.push(`redirect ${route} shadows ${source}, which still ships`);
+  }
+
+  return count;
 }
 
 /**

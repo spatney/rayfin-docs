@@ -55,7 +55,7 @@ allow-listed while another process still owns them. The CLI manages this variabl
 | `RAYFIN_TOKEN` | — | Pre-acquired bearer token. Bypasses CLI login for the process. |
 | `RAYFIN_ENCRYPTION_FALLBACK_ENABLED` | `false` | Allows plaintext token cache storage when OS keychain encryption is unavailable. |
 | `RAYFIN_CONFIG_DIR` | `~/.rayfin` | Auth, telemetry, and cache directory. |
-| `RAYFIN_APPINSIGHTS_CONNECTION_STRING` | built-in endpoint | Overrides telemetry endpoint for CLI and VS Code extension. Unrelated to app [Observability](/docs/deploy/observability). |
+| `RAYFIN_APPINSIGHTS_CONNECTION_STRING` | built-in endpoint | Overrides telemetry endpoint for CLI and VS Code extension. Unrelated to app [Observability](/docs/observability). |
 | `RAYFIN_TELEMETRY_OPTOUT` | unset | Set to `1` to disable CLI usage telemetry. Does not affect app Observability. |
 | `RAYFIN_TELEMETRY_ENV` | auto-detected | Override telemetry environment label; values are trimmed/lowercased. |
 | `RAYFIN_SKIP_DRIFT_CHECK` | unset | Set to `1` or `true` to skip the schema drift check on every database apply, including `rayfin up`; equivalent to `rayfin up db apply --skip-drift-check`. The CLI prints a warning each time. [New in 2.0](/docs/reference/changelog#rayfin-20) |

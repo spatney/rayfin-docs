@@ -5,7 +5,7 @@ description: Reference for rayfin telemetry enable, disable, and query, which ma
 
 This page covers two separate things:
 
-- **[`rayfin telemetry`](#rayfin-telemetry-commands)** commands manage your app's telemetry — [Observability](/docs/deploy/observability) — in the app's own Application Insights resource.
+- **[`rayfin telemetry`](#rayfin-telemetry-commands)** commands manage your app's telemetry — [Observability](/docs/observability) — in the app's own Application Insights resource.
 - **[Rayfin CLI usage telemetry](#rayfin-cli-usage-telemetry)** is anonymous data the CLI reports about its own use. `RAYFIN_TELEMETRY_OPTOUT` controls only this, never your app's telemetry.
 
 ## `rayfin telemetry` commands
@@ -18,7 +18,7 @@ This page covers two separate things:
 | `rayfin telemetry disable` | Disable `services.telemetry` in `rayfin.yml`. |
 | `rayfin telemetry query <kql>` | Run a KQL query against the deployed app's Application Insights. |
 
-The commands need no feature flag. Allocating the app's Application Insights resource during `rayfin up`, and querying it, require Fabric service-side telemetry enablement for the target workspace; querying also needs Write permission on the app item. See [Observability](/docs/deploy/observability) for the end-to-end setup.
+The commands need no feature flag. Allocating the app's Application Insights resource during `rayfin up`, and querying it, require Fabric service-side telemetry enablement for the target workspace; querying also needs Write permission on the app item. See [Observability](/docs/observability) for the end-to-end setup.
 
 > [!WARNING]
 > `rayfin telemetry disable` followed by `rayfin up` deletes the app's Application Insights resource and the telemetry collected in it. Re-enabling creates a new, empty resource.

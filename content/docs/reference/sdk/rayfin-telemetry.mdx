@@ -6,7 +6,7 @@ appliesTo: "@microsoft/rayfin-telemetry >= 2.0"
 
 [New in 2.0](/docs/reference/changelog#rayfin-20) [Experimental](/docs/reference/changelog#feature-status)
 
-`@microsoft/rayfin-telemetry` starts browser telemetry for a deployed Fabric app. Its `initTelemetry()` configures Microsoft's OpenTelemetry browser distribution, `@microsoft/opentelemetry-browser`, with the Application Insights connection string your app receives in its runtime configuration. For enabling the service, deploying, verifying, and querying, see [Observability](/docs/deploy/observability).
+`@microsoft/rayfin-telemetry` starts browser telemetry for a deployed Fabric app. Its `initTelemetry()` configures Microsoft's OpenTelemetry browser distribution, `@microsoft/opentelemetry-browser`, with the Application Insights connection string your app receives in its runtime configuration. For enabling the service, deploying, verifying, and querying, see [Observability](/docs/observability).
 
 > [!WARNING]
 > The package needs no feature flag, but the feature it serves is experimental: allocating and querying the app's Application Insights resource require Fabric service-side enablement for the workspace. `@microsoft/opentelemetry-browser` is a beta release, pinned to one exact version.
@@ -142,7 +142,7 @@ export function trackOrderPlaced(itemCount: number): void {
 }
 ```
 
-`rayfinClient` must be created with the `runtimeConfig` returned by `resolveRayfinConfig()` — see [Initialize browser telemetry](/docs/deploy/observability#initialize-browser-telemetry).
+`rayfinClient` must be created with the `runtimeConfig` returned by `resolveRayfinConfig()` — see [Initialize browser telemetry](/docs/observability#initialize-browser-telemetry).
 
 ```prompt title="Add a custom telemetry event to a Rayfin app"
 In my Rayfin 2.0 app, which already starts browser telemetry with initTelemetry from @microsoft/rayfin-telemetry/browser, record a custom event when <describe the user action>.

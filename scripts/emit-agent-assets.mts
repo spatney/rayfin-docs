@@ -71,6 +71,24 @@ const AI_CRAWLERS = [
  */
 const DUPLICATE_PATTERNS = ['/docs.md', '/docs/*.md', '/llms-full.txt', '/llms-full/*.txt'];
 
+/**
+ * Pages that moved, old route → new route. Links shared before a move keep working:
+ * the host answers the page and its `.md` mirror with a permanent redirect.
+ */
+const MOVED_ROUTES: Record<string, string> = {
+  '/docs/deploy/observability': '/docs/observability',
+  '/docs/deploy/secrets': '/docs/functions/secrets',
+};
+
+/** Each moved page as `[from, to]` pairs: the page, its trailing-slash form, and its mirror. */
+function movedPaths(): [string, string][] {
+  return Object.entries(MOVED_ROUTES).flatMap(([from, to]): [string, string][] => [
+    [from, to],
+    [`${from}/`, to],
+    [`${from}.md`, `${to}.md`],
+  ]);
+}
+
 type Emitted = {
   route: string;
   mdPath: string;
@@ -343,9 +361,9 @@ Sitemap: ${SITE_URL}/sitemap.xml
 
 /**
  * Serve `.md` as text/markdown rather than triggering a download, on whichever
- * host this build lands on, and keep the duplicate markdown surface out of search
- * indexes without blocking it from being fetched. Each file is inert on the other
- * hosts.
+ * host this build lands on, keep the duplicate markdown surface out of search
+ * indexes without blocking it from being fetched, and redirect moved pages. Each
+ * file is inert on the other hosts.
  */
 async function writeHostConfigs() {
   const noindex = 'noindex, follow';
@@ -361,6 +379,9 @@ async function writeHostConfigs() {
         globalHeaders: { 'access-control-allow-origin': '*' },
         routes: [
           { route: '/api/search', headers: { 'content-type': 'application/json' } },
+          // Before the duplicate patterns: the first matching route wins, and `/docs/*.md`
+          // would otherwise claim a moved page's mirror.
+          ...movedPaths().map(([route, redirect]) => ({ route, redirect, statusCode: 301 })),
           ...DUPLICATE_PATTERNS.map((route) => ({
             route,
             headers: { 'x-robots-tag': noindex },
@@ -406,6 +427,14 @@ async function writeHostConfigs() {
 
 ${DUPLICATE_PATTERNS.map((p) => `${p}\n  X-Robots-Tag: ${noindex}`).join('\n\n')}
 `,
+    'utf8',
+  );
+
+  await writeFile(
+    path.join(OUT, '_redirects'),
+    `${movedPaths()
+      .map(([from, to]) => `${from} ${to} 301`)
+      .join('\n')}\n`,
     'utf8',
   );
 }

@@ -411,7 +411,7 @@ Released 2026-11-12.
   [Run functions locally](/docs/functions/local-development#local-sign-in-fails-without-a-terminal-window)
 - `rayfin secret set --env-file` records every name in `rayfin.yml` and regenerates the
   secret types, and deployed functions can cache a secret value for a few minutes after
-  you rotate it. [Secrets](/docs/deploy/secrets#bulk-set-secrets-from-a-dotenv-file)
+  you rotate it. [Secrets](/docs/functions/secrets#bulk-set-secrets-from-a-dotenv-file)
 - `rayfin up functions deploy` explains a 404, and a project whose only function is
   `udf.authClaims` deploys.
   [Deploying functions](/docs/functions/deploying#fix-a-404-from-rayfin-up-functions-deploy)
@@ -477,7 +477,7 @@ Released 2026-11-12.
 
 - `rayfin telemetry enable`, `disable`, and `query` and `services.telemetry` give a deployed
   app its own Application Insights resource.
-  [Experimental](/docs/reference/changelog#feature-status) [Observability](/docs/deploy/observability)
+  [Experimental](/docs/reference/changelog#feature-status) [Observability](/docs/observability)
 - `initTelemetry()` from `@microsoft/rayfin-telemetry/browser` sends browser telemetry to
   that resource, with pinned OpenTelemetry peer dependencies.
   [`@microsoft/rayfin-telemetry`](/docs/reference/sdk/rayfin-telemetry)
@@ -642,7 +642,7 @@ Released 2026-09-29.
 
 - `rayfin secret` is always visible, and `rayfin secret set --describe` records each
   secret's description in `rayfin.yml`, which drives the generated
-  `secrets.generated.ts` types. [Secrets](/docs/deploy/secrets),
+  `secrets.generated.ts` types. [Secrets](/docs/functions/secrets),
   [`rayfin secret`](/docs/reference/cli/secret)
 
 #### Connectors
