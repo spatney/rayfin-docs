@@ -20,7 +20,7 @@ Install the client together with the adapters your app uses, all at the same exa
 version:
 
 ```bash
-npm install @microsoft/rayfin-client@2.0.0 @microsoft/rayfin-auth@2.0.0 @microsoft/rayfin-data@2.0.0
+npm install @microsoft/rayfin-client@2.1.0 @microsoft/rayfin-auth@2.1.0 @microsoft/rayfin-data@2.1.0
 ```
 
 Add `@microsoft/rayfin-functions`, `@microsoft/rayfin-connectors`, or
@@ -315,6 +315,18 @@ incomplete throws `RayfinConfigError` with `CONFIG_LOAD_FAILED`, `CONFIG_PARSE_F
 `CONFIG_INVALID`, or `CONFIG_INCOMPLETE`; only a genuinely absent file falls back to the
 defaults. Check the resolved `baseUrl` with `typeof` rather than truthiness if you rely on
 `''` for same-origin routing.
+
+### Follow a backend that moved
+
+[New in 2.1](/docs/reference/changelog#rayfin-21)
+
+Moving a Fabric workspace to another capacity changes the backend URL in the served
+`rayfin.config.json`, but a page loaded before the move still holds the old one. When you
+pass `create` the `runtimeConfig` that `resolveRayfinConfig()` loaded from that file, and a
+`baseUrl` equal to its `apiUrl`, Fabric sign-in recovers: if exchanging the handoff code
+fails, the client re-reads the file and, only when the backend URL changed, switches to it
+and retries the exchange once. Later requests use the new URL. A client whose `baseUrl`
+you set yourself, or that has no config file behind it, keeps its URL.
 
 ## Dispose a client
 

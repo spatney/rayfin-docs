@@ -15,7 +15,7 @@ now runs only the queries you save in `rayfin.yml`. App code names a saved query
 parameter values; it never sends KQL text.
 
 > [!WARNING]
-> New Eventhouse connectors cannot be added in Rayfin 2.0.0. `rayfin connector types` and
+> New Eventhouse connectors cannot be added in Rayfin 2.0 or 2.1. `rayfin connector types` and
 > `rayfin connector search` omit the type, and `rayfin connector add --type eventhouse` fails
 > before writing anything. A project that already declares an Eventhouse connector still
 > validates, deploys with `rayfin up`, and answers calls. The connector is experimental, and
@@ -60,12 +60,12 @@ authoring is held. The examples use a connector named `telemetry`.
 ### 1. Upgrade the packages
 
 All `@microsoft/rayfin-*` packages share one version. Upgrade the CLI and SDK packages to
-2.0.0 together, then replace the Kusto package with the Eventhouse package at the exact
+2.1.0 together, then replace the Kusto package with the Eventhouse package at the exact
 version of your project's `@microsoft/rayfin-cli`:
 
 ```bash
 npm uninstall @microsoft/rayfin-connector-kusto
-npm install @microsoft/rayfin-connector-eventhouse@2.0.0 @microsoft/rayfin-connectors@2.0.0
+npm install @microsoft/rayfin-connector-eventhouse@2.1.0 @microsoft/rayfin-connectors@2.1.0
 ```
 
 ### 2. Change the type and the auth
@@ -188,14 +188,14 @@ Run `npx rayfin up`, then run every saved query once from the deployed app, as
 [Test every saved query](#test-every-saved-query) shows.
 
 ```prompt title="Migrate a Rayfin 1.36 kusto connector to Eventhouse"
-My Rayfin project is upgrading from 1.36 to 2.0.0, and rayfin/rayfin.yml declares a connector
+My Rayfin project is upgrading from 1.36 to 2.1.0, and rayfin/rayfin.yml declares a connector
 with `type: kusto`. Migrate it to the 2.0 `eventhouse` connector by hand. Do not run
-`rayfin connector add --type eventhouse` (it is held in 2.0.0 and refuses) and do not run
+`rayfin connector add --type eventhouse` (it is held in 2.1.0 and refuses) and do not run
 `rayfin connector remove` on this connector.
 
 1. Uninstall @microsoft/rayfin-connector-kusto and install
    @microsoft/rayfin-connector-eventhouse and @microsoft/rayfin-connectors at exactly the
-   version of the project's @microsoft/rayfin-cli (2.0.0). Keep every @microsoft/rayfin-*
+   version of the project's @microsoft/rayfin-cli (2.1.0). Keep every @microsoft/rayfin-*
    package on that version.
 2. In rayfin/rayfin.yml, change the entry's `type: kusto` to `type: eventhouse` and
    `auth.type` to `application`. Keep its name, version, config.workspaceId,
@@ -700,7 +700,7 @@ session.
 | --- | --- | --- |
 | `rayfin up` reports `has unsupported type "kusto"` | The entry still uses the 1.36 type. | Follow [Migrate a 1.36 `kusto` connector](#migrate-a-136-kusto-connector). |
 | `rayfin up` reports `(eventhouse) does not support auth type "delegated"` | Eventhouse accepts only application auth. | Set `auth.type: application`. |
-| `connector add --type eventhouse` reports `is not available in this release` | New Eventhouse authoring is held in 2.0.0. | Keep existing connectors; do not substitute another source. |
+| `connector add --type eventhouse` reports `is not available in this release` | New Eventhouse authoring is held in 2.0 and 2.1. | Keep existing connectors; do not substitute another source. |
 | `Cannot find module '@microsoft/rayfin-connector-eventhouse'` | The package is not installed. | Install it and `@microsoft/rayfin-connectors` at the CLI's exact version. |
 | `rayfin up` fails with `error TS18003: No inputs were found in config file` | `rayfin/connectors/<name>/schema.ts` is missing and `rayfin/` has no other TypeScript file. | Recreate `schema.ts` as shown in [Rewrite the connector schema](#4-rewrite-the-connector-schema). |
 | A call fails with `INVALID_QUERY_INPUT` | The call sent KQL text or cluster fields instead of a saved `queryId`. | Save the query in `additionalPayload`, redeploy, and call it by `queryId` with values in `parameters`. |
@@ -713,7 +713,7 @@ session.
 In my Rayfin 2.0 project, rayfin/rayfin.yml already declares an `eventhouse` connector. Add
 one saved KQL query for a new app feature (ask me what data it should return, which table to
 read, and which values the user chooses). Do not run `rayfin connector add` — Eventhouse
-authoring is held in 2.0.0.
+authoring is held in 2.0 and 2.1.
 
 Add a template under the connector's `additionalPayload.queries` with a new queryId (ASCII
 letters, digits, or underscores, not starting with a digit), `operation: executeQuery`, the

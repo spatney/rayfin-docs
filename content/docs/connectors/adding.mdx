@@ -33,7 +33,7 @@ Use `--limit <n>` to cap plain or JSON output. Interactive output ignores the li
 the picker paginates the full result set.
 
 Search returns warehouses, SQL databases, Lakehouses, and semantic models. It does not return
-Eventhouse KQL databases, whose authoring is held in 2.0.0, or Fabric IQ, which is not tied
+Eventhouse KQL databases, whose authoring is held in Rayfin 2.0 and 2.1, or Fabric IQ, which is not tied
 to a Fabric item.
 
 Use `--json` when an agent or script will choose the result. The JSON envelope includes
@@ -73,7 +73,7 @@ npx rayfin connector add --type <type> --workspace-id <ws-id> --item-id <item-id
 
 | Flag | Required | Purpose |
 | --- | --- | --- |
-| `--type <type>` | Yes | Connector type: `fabric-warehouse`, `fabric-sqldatabase`, `fabric-sqlanalytics`, `fabric-semanticmodel`, or `fabriciqmcp`. Eventhouse authoring is held in 2.0.0. |
+| `--type <type>` | Yes | Connector type: `fabric-warehouse`, `fabric-sqldatabase`, `fabric-sqlanalytics`, `fabric-semanticmodel`, or `fabriciqmcp`. Eventhouse authoring is held in 2.0 and 2.1. |
 | `--workspace-id <id>` | For item-backed types | Fabric workspace ID. It must be a literal value; `${VAR}` placeholders are rejected. `fabriciqmcp` takes none. |
 | `--item-id <id>` | For item-backed types | Fabric item ID. It must be a literal value. `fabriciqmcp` takes none. |
 | `--name <name>` | For `fabriciqmcp` | Connector name, stored in lowercase. When omitted, the CLI derives it from the Fabric item display name. |
@@ -229,7 +229,7 @@ version-pinned install command:
 
 ```text
 📦 Install the packages this connector needs:
-   npm install @microsoft/rayfin-connector-fabric-semanticmodel@2.0.0 @microsoft/rayfin-connectors@2.0.0
+   npm install @microsoft/rayfin-connector-fabric-semanticmodel@2.1.0 @microsoft/rayfin-connectors@2.1.0
 ```
 
 Run the command verbatim. Do not drop the version.
@@ -327,7 +327,7 @@ not provided a connector type, workspace ID, and item ID, run `npx rayfin connec
 with the right scope (`--all-workspaces --type <type> --json`, or `--workspace-id <id>
 --type <type> --json`) to find candidates, and use the `addCommand` from the JSON output
 rather than inventing IDs. If I ask for a KQL database (Eventhouse), stop and report that new
-Eventhouse authoring is held in Rayfin 2.0.0.
+Eventhouse authoring is held in Rayfin 2.0 and 2.1.
 
 Run the add command with `--type <type>`, `--workspace-id <workspace-id>`, and
 `--item-id <item-id>` using literal IDs. Use `--name <name>` only if I provided a name or the

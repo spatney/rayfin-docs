@@ -1,0 +1,126 @@
+---
+title: rayfin workspace
+description: Command reference for rayfin workspace create, which creates and records a Pro workspace for the project without deploying an app — options, preview, JSON output, and errors.
+appliesTo: "@microsoft/rayfin-cli >= 2.1"
+---
+
+[New in 2.1](/docs/reference/changelog#rayfin-21) [Experimental](/docs/reference/changelog#feature-status)
+
+`rayfin workspace` manages the project's Fabric workspace. Its one subcommand, `create`,
+creates a [Pro workspace](/docs/deploy/pro-workspaces) for the project and records it in
+`rayfin/.deployments.json` without deploying an app. To create the workspace and deploy in
+one step, run `npx rayfin up --type pro` instead.
+
+> [!WARNING]
+> Pro workspaces are experimental. The command needs no CLI feature flag, but the target
+> Fabric environment must support Pro workspace licensing and Fabric Apps on Pro. Otherwise
+> the CLI stops with `PRO_NOT_AVAILABLE`.
+
+## `rayfin workspace create`
+
+```bash
+npx rayfin workspace create --type pro
+npx rayfin workspace create --type pro --dry-run --json
+```
+
+| Option | Default | Description |
+| --- | --- | --- |
+| `--type <type>` | — | Workspace license type. Required; the only value is `pro`. |
+| `-t, --tenant <id>` | signed-in tenant | Entra tenant GUID. |
+| `--env-file <path>` | `rayfin/.env` | Load environment variables from a file. |
+| `--dry-run` | `false` | Validate and preview without builds, writes, or server admission. |
+| `-y, --yes` | `false` | Do not prompt for confirmation. |
+| `--json` | `false` | Emit machine-readable JSON output. Same as `--output json`. |
+| `--output <mode>` | — | Output format: `interactive`, `plain`, or `json`. |
+| `-v, --verbose` | `false` | Enable verbose output. Cannot be combined with JSON output. |
+| `--encryption-fallback-enabled` | `false` | Allow plaintext token storage when the OS keychain is unavailable. |
+
+The command accepts no existing-workspace target: `--workspace`, `--workspace-id`, or
+`--workspace-uri` fails with `WORKSPACE_TARGET_NOT_ALLOWED`, and `--capacity-id` fails with
+`CAPACITY_NOT_ALLOWED_FOR_PRO`. To deploy into an existing workspace, use
+[`rayfin up`](/docs/reference/cli/up).
+
+## What it does
+
+1. Checks that the app is compatible with Pro: no user-authored Functions or dynamic claims
+   provider, no Storage, protected or embedded-only static hosting, and
+   `services.data.dialect: postgresql` when data is enabled. These checks run before any
+   build.
+2. Builds the data schema, when data is enabled, and checks that the generated permissions
+   grant nothing to anonymous users.
+3. Signs in, creates a workspace named `<project-id>-pro`, and records the server-returned
+   workspace ID in `rayfin/.deployments.json`.
+4. Verifies that Fabric reports the workspace's licensing as Pro.
+
+It does not create the app item, apply a schema, or deploy Functions or static content, and
+the record it writes has no app ID, URL, or deployment timestamp. Run `npx rayfin up` to
+deploy into the workspace.
+
+The command creates a workspace only once per project. If `rayfin/.deployments.json` already
+records any deployment target, or a Pro workspace whose creation completed, it fails with
+`WORKSPACE_ALREADY_EXISTS`; run `rayfin up` instead. An interrupted creation whose workspace
+ID was saved is resumed, not repeated.
+
+## Preview
+
+`--dry-run` validates the configuration and prints the planned operations without signing
+in, building, writing files, or creating anything. In Rayfin 2.1.0 a preview cannot verify
+data permissions without building the schema, so for an app with
+`services.data.enabled: true` it stops with `PRO_DATA_PREVIEW_UNVERIFIED`. Run without
+`--dry-run` to build and validate.
+
+## Output
+
+With `--json`, the command prints one object:
+
+```json
+{
+  "status": "succeeded",
+  "command": "workspace.create",
+  "requestedType": "pro",
+  "selectedType": "pro",
+  "selectionSource": "explicit",
+  "workspace": {
+    "id": "8b17cf64-3c12-46ac-a572-192732c32641",
+    "name": "team-tracker-pro",
+    "workspaceType": "pro",
+    "created": true
+  },
+  "assignment": { "model": "pro" }
+}
+```
+
+Without JSON, it prints `Pro workspace recorded. No application resources were deployed.`
+and the workspace ID. A failure prints `status: "failed"` with `error.code`,
+`error.message`, and `error.recoveryHint`; a cancellation prints `status: "cancelled"` and
+keeps the saved checkpoints.
+
+Exit codes are `0` for success or a viable preview, `1` for failure, and `2` for
+cancellation.
+
+## Errors
+
+| Code | Fix |
+| --- | --- |
+| `WORKSPACE_TYPE_REQUIRED` | Pass `--type pro`. There is no automatic license selection. |
+| `WORKSPACE_TYPE_NOT_SUPPORTED`, `PPU_WORKSPACE_NOT_SUPPORTED` | Only `--type pro` is supported. |
+| `WORKSPACE_ALREADY_EXISTS` | The project already records a deployment target. Run `npx rayfin up`. |
+| `WORKSPACE_IDENTITY_MISMATCH` | The saved workspace belongs to another project or tenant. Use the original project and tenant. |
+| `PROJECT_ID_REQUIRED` | Set `id` in `rayfin/rayfin.yml`. |
+| `TENANT_REQUIRED` | Sign in to the intended tenant with `npx rayfin login --tenant <id>`. |
+| `PRO_NOT_AVAILABLE` | The environment does not support Pro yet. Keep any saved workspace ID and retry later. |
+| `WORKSPACE_CREATE_OUTCOME_UNKNOWN` | Creation may have succeeded without a saved ID. Reconcile it with the service; do not create another workspace. |
+| `WORKSPACE_CHECKPOINT_FAILED` | The workspace was created but its ID could not be saved. The message includes the ID; record it before retrying. |
+
+See [Pro workspaces](/docs/deploy/pro-workspaces#recover-after-a-failure) for the
+compatibility codes and the full recovery table.
+
+```prompt title="Create a Pro workspace for my Rayfin project"
+In my Rayfin 2.1 project, create a Fabric Pro workspace without deploying the app. Read
+https://rayfin.ai/docs/reference/cli/workspace.md first. Check that rayfin/rayfin.yml has no
+enabled Functions, dynamic claims, or Storage, that static hosting uses assetAccess:
+protected or embedded.only: true, and that an enabled data service sets dialect:
+postgresql; tell me what would have to change instead of changing it. Then run
+`npx rayfin workspace create --type pro --json` and report the workspace ID and name, or
+error.code and error.recoveryHint if it fails. Do not delete rayfin/.deployments.json.
+```

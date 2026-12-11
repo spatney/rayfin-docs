@@ -58,20 +58,21 @@ If you are not signed in, the command starts the interactive login flow.
 
 ### What rayfin up does
 
-1. Reads `rayfin/rayfin.yml`, interpolates env values, and validates local service inputs before any remote call. Since 2.0 this includes connector `additionalPayload` blocks, custom audiences declared on Functions, and the [dynamic claims](/docs/auth/dynamic-claims) contract, which is regenerated from the `udf.authClaims` provider. [Changed in 2.0](/docs/reference/changelog#rayfin-20)
+1. Reads `rayfin/rayfin.yml`, interpolates env values, and validates local service inputs before any remote call. Since 2.0 this includes connector `additionalPayload` blocks, custom audiences declared on Functions, and the [dynamic claims](/docs/auth/dynamic-claims) contract, which is regenerated from the `udf.authClaims` provider. [Changed in 2.0](/docs/reference/changelog#rayfin-20) Since 2.1 it also rejects [duplicate function names](/docs/functions/writing-functions#unique-function-names). [Changed in 2.1](/docs/reference/changelog#rayfin-21)
 2. Resolves the target Fabric workspace from flags, `RAYFIN_WORKSPACE_ID`, recorded deployments, or interactive selection.
-3. Checks Fabric capacity readiness and prepares a workspace when needed.
-4. Chooses the Fabric item display name from `--item-name` or `id` in `rayfin.yml`.
-5. Creates the App (preview) item on first deploy, or reuses the recorded item.
-6. Retrieves the publishable key.
-7. Resolves package versions (`packageVersions`) for the deploy client and installed auth SDK. [New in 1.35.1](/docs/reference/changelog#rayfin-1351)
-8. Syncs runtime settings from `rayfin.yml`, including auth, static hosting access, Functions, Storage, and connectors. The stored dynamic claims contract is kept until new Functions code is deployed.
-9. Applies the data schema generated from decorated entities.
-10. Applies Storage folder declarations when `services.storage.enabled` is true. A blocked folder removal stops the deploy; any other Storage failure becomes a warning that tells you to run `rayfin up storage apply`. [Changed in 2.0](/docs/reference/changelog#rayfin-20)
-11. Writes `rayfin/.deployments.json`, merges `RAYFIN_PUBLIC_*` values into `rayfin/.env`, and regenerates the frontend `.env.local` when possible.
-12. Generates and applies connector configuration.
-13. Builds static content when `services.staticHosting.enabled` is true and not excluded, then uploads the archive and records the hosting URL. The upload is skipped when nothing changed since the last successful deploy. [New in 2.0](/docs/reference/changelog#rayfin-20)
-14. Deploys Functions when `services.functions.enabled` is true and not excluded, then updates the stored dynamic claims contract when the deployed provider changed it. [New in 2.0](/docs/reference/changelog#rayfin-20)
+3. Checks Fabric capacity readiness and prepares a workspace when needed. A [Pro workspace](/docs/deploy/pro-workspaces) skips this step. [New in 2.1](/docs/reference/changelog#rayfin-21) [Experimental](/docs/reference/changelog#feature-status)
+4. Builds the data schema and generates the data configuration when `services.data.enabled` is true, so a schema build error stops the deploy before Rayfin creates or changes the item. [Changed in 2.1](/docs/reference/changelog#rayfin-21)
+5. Chooses the Fabric item display name from `--item-name` or `id` in `rayfin.yml`.
+6. Creates the App (preview) item on first deploy, or reuses the recorded item.
+7. Retrieves the publishable key.
+8. Resolves package versions (`packageVersions`) for the deploy client and installed auth SDK. [New in 1.35.1](/docs/reference/changelog#rayfin-1351)
+9. Syncs runtime settings from `rayfin.yml`, including auth, static hosting access, Functions, Storage, and connectors. The stored dynamic claims contract is kept until new Functions code is deployed.
+10. Applies the data configuration from step 4.
+11. Applies Storage folder declarations when `services.storage.enabled` is true. A blocked folder removal stops the deploy; any other Storage failure becomes a warning that tells you to run `rayfin up storage apply`. [Changed in 2.0](/docs/reference/changelog#rayfin-20)
+12. Writes `rayfin/.deployments.json`, merges `RAYFIN_PUBLIC_*` values into `rayfin/.env`, and regenerates the frontend `.env.local` when possible.
+13. Generates and applies connector configuration.
+14. Builds static content when `services.staticHosting.enabled` is true and not excluded, then uploads the archive and records the hosting URL. The upload is skipped when nothing changed since the last successful deploy. [New in 2.0](/docs/reference/changelog#rayfin-20)
+15. Deploys Functions when `services.functions.enabled` is true and not excluded, then updates the stored dynamic claims contract when the deployed provider changed it. [New in 2.0](/docs/reference/changelog#rayfin-20)
 
 When it finishes, the CLI prints the hosting URL when static content is deployed, a Fabric portal link, and deployment identifiers.
 
@@ -107,6 +108,8 @@ Pass at most one workspace selector. `--item-name` changes the Fabric item displ
 ## Prepare workspace capacity
 
 Rayfin 1.36 can prepare a workspace and assign capacity during first deploys. [New in 1.36](/docs/reference/changelog#rayfin-136)
+
+To deploy without Fabric capacity, use a [Pro workspace](/docs/deploy/pro-workspaces) with `npx rayfin up --type pro` instead. Pro never lists, starts, or assigns a capacity, and it supports a narrower app. [New in 2.1](/docs/reference/changelog#rayfin-21) [Experimental](/docs/reference/changelog#feature-status)
 
 ### Readiness flow
 
@@ -179,6 +182,7 @@ This is not the normal local development loop. Use `npm run dev` for that.
 | --- | --- |
 | `npx rayfin up db apply` | Data schema only. |
 | `npx rayfin up db apply --force` | Allows destructive schema changes after review. |
+| `npx rayfin up db repair --table <name>` | Adopts changes made directly in the deployed database into entity code, after a drift report. Changes no database. [New in 2.0](/docs/reference/changelog#rayfin-20) [Experimental](/docs/reference/changelog#feature-status) See [`up db repair`](/docs/reference/cli/up#up-db-repair). |
 | `npx rayfin up storage apply` | Storage folder declarations only. Experimental and flag-gated in 1.36. [New in 2.0](/docs/reference/changelog#rayfin-20) |
 | `npx rayfin up storage apply --force` | Allows removing undeclared folders that still contain objects, which permanently deletes those objects. [New in 2.0](/docs/reference/changelog#rayfin-20) |
 | `npx rayfin up staticapp deploy` | Static content only. Always uploads, even when unchanged. |
@@ -277,6 +281,7 @@ This table covers the flags used most often in guides and automation. See [`rayf
 | `--workspace-uri <uri>` | Target a workspace from a Fabric portal URL. |
 | `--item-name <name>` | Use a Fabric item display name other than `id` from `rayfin.yml`. [New in 1.36](/docs/reference/changelog#rayfin-136) |
 | `--capacity-id <id>` | Assign a specific Fabric capacity when the target workspace has no usable capacity. [New in 1.36](/docs/reference/changelog#rayfin-136) |
+| `--type pro` | Deploy to a [Pro workspace](/docs/deploy/pro-workspaces), which needs no capacity. [New in 2.1](/docs/reference/changelog#rayfin-21) [Experimental](/docs/reference/changelog#feature-status) |
 | `-n, --dry-run` | Validate local inputs and resolve the workspace without deploying or modifying resources. [Changed in 1.36](/docs/reference/changelog#rayfin-136) |
 | `--exclude-services <names>` | Skip supported deploy phases (`staticHosting`, `functions`) while runtime settings still sync. |
 | `--force-static-deploy` | Upload static content even though nothing changed since the last successful deployment. [New in 2.0](/docs/reference/changelog#rayfin-20) |

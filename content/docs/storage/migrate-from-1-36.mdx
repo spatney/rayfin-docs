@@ -6,7 +6,7 @@ appliesTo: "@microsoft/rayfin-storage >= 2.0"
 
 [Changed in 2.0](/docs/reference/changelog#rayfin-20)
 
-Use this checklist when a project used the experimental Storage in Rayfin 1.36 and is moving every `@microsoft/rayfin-*` package to 2.0.0. In 2.0, Storage is generally available, and four things change for existing code:
+Use this checklist when a project used the experimental Storage in Rayfin 1.36 and is moving every `@microsoft/rayfin-*` package to 2.1.0. In 2.0, Storage is generally available, and four things change for existing code:
 
 | Area | 1.36 | 2.0 |
 | --- | --- | --- |
@@ -22,11 +22,11 @@ Keep every folder's name while you migrate. Without an explicit `@blob({ name })
 All Rayfin packages share one version. Upgrade them together, and install the capability packages the 2.0 client no longer brings in:
 
 ```bash
-npm install @microsoft/rayfin-core@2.0.0 @microsoft/rayfin-client@2.0.0 @microsoft/rayfin-auth@2.0.0 @microsoft/rayfin-data@2.0.0 @microsoft/rayfin-storage@2.0.0
-npm install --save-dev @microsoft/rayfin-cli@2.0.0
+npm install @microsoft/rayfin-core@2.1.0 @microsoft/rayfin-client@2.1.0 @microsoft/rayfin-auth@2.1.0 @microsoft/rayfin-data@2.1.0 @microsoft/rayfin-storage@2.1.0
+npm install --save-dev @microsoft/rayfin-cli@2.1.0
 ```
 
-Update any other `@microsoft/rayfin-*` package your project declares to `2.0.0` as well.
+Update any other `@microsoft/rayfin-*` package your project declares to `2.1.0` as well.
 
 ## Drop the feature flag
 
@@ -180,9 +180,9 @@ Code written for Storage before 1.36 may still pass per-call options that 1.36 d
 | `correlationId` | every operation's options | The SDK creates a correlation ID for each operation and returns it. |
 
 ```prompt title="Migrate Rayfin Storage code from 1.36 to 2.0"
-Migrate the Rayfin Storage code in my project from the experimental 1.36 API to Rayfin 2.0.0.
+Migrate the Rayfin Storage code in my project from the experimental 1.36 API to Rayfin 2.1.0.
 
-1. Set every @microsoft/rayfin-* dependency to exactly 2.0.0, and add @microsoft/rayfin-auth, @microsoft/rayfin-data, and @microsoft/rayfin-storage at 2.0.0 to the package that creates the Rayfin client.
+1. Set every @microsoft/rayfin-* dependency to exactly 2.1.0, and add @microsoft/rayfin-auth, @microsoft/rayfin-data, and @microsoft/rayfin-storage at 2.1.0 to the package that creates the Rayfin client.
 2. Remove the storage value from RAYFIN_FEATURE_FLAGS in scripts, CI, and env files. In rayfin/rayfin.yml keep services.storage.enabled: true and make sure services.data.enabled: true.
 3. Under rayfin/storage/, import blob, StorageObject, ContentTypes, bytes, kb, mb, gb, and the types BlobFolderOptions, ByteSize, and MimeGlob from @microsoft/rayfin-core instead of @microsoft/rayfin-core/experimental. Do not rename folder classes or change @blob({ name }) values.
 4. Replace ExtendableRayfinClient (from @microsoft/rayfin-client/experimental) and createStorageClient composition with RayfinClient.create({ baseUrl, publishableKey, auth: browserSession({ storage: true }), services: { data: dataService<AppSchema>(), storage: storageService<AppStorageSchema>() } }). Import browserSession from @microsoft/rayfin-auth, dataService from @microsoft/rayfin-data, and storageService from @microsoft/rayfin-storage. Remove schema: {} as AppSchema and the handwritten AppClient intersection; infer the type with ReturnType<typeof createAppClient> or typeof client.

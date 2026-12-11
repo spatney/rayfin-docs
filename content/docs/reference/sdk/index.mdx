@@ -14,21 +14,21 @@ on the same exact version as the CLI.
 ## Install packages at one version
 
 All `@microsoft/rayfin-*` packages ship in lockstep. Do not mix
-`@microsoft/rayfin-client@2.0.0` with `@microsoft/rayfin-core@1.36.2`, or a CLI from a
+`@microsoft/rayfin-client@2.1.0` with `@microsoft/rayfin-core@1.36.2`, or a CLI from a
 different Rayfin release. 2.0 client code does not compile against 1.x packages.
 
 A browser app with data, auth, and Fabric sign-in:
 
 ```bash
-npm install @microsoft/rayfin-core@2.0.0 @microsoft/rayfin-client@2.0.0 @microsoft/rayfin-auth@2.0.0 @microsoft/rayfin-data@2.0.0 @microsoft/rayfin-auth-provider-fabric@2.0.0
+npm install @microsoft/rayfin-core@2.1.0 @microsoft/rayfin-client@2.1.0 @microsoft/rayfin-auth@2.1.0 @microsoft/rayfin-data@2.1.0 @microsoft/rayfin-auth-provider-fabric@2.1.0
 ```
 
 Add capability packages at the same exact version when you register them:
 
 ```bash
-npm install @microsoft/rayfin-functions@2.0.0
-npm install @microsoft/rayfin-storage@2.0.0
-npm install @microsoft/rayfin-connectors@2.0.0
+npm install @microsoft/rayfin-functions@2.1.0
+npm install @microsoft/rayfin-storage@2.1.0
+npm install @microsoft/rayfin-connectors@2.1.0
 ```
 
 The functions project itself depends on `@microsoft/fabric-user-data-functions` at exactly

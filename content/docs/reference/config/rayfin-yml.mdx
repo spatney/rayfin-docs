@@ -1,6 +1,6 @@
 ---
 title: rayfin.yml reference
-description: Complete Rayfin 2.0.0 rayfin.yml schema — auth and dynamic claims, data, static hosting, Functions, storage, telemetry, connectors, and secrets.
+description: Complete Rayfin 2.1.0 rayfin.yml schema — auth and dynamic claims, data, static hosting, Functions, storage, telemetry, connectors, and secrets.
 ---
 
 `rayfin/rayfin.yml` is the committed project configuration. The CLI reads it for `rayfin
@@ -46,7 +46,7 @@ the CLI fails if it is set without a `services.auth.dynamicClaims` declaration.
 | Key | Type | Required | Description |
 | --- | --- | --- | --- |
 | `enabled` | boolean | yes | Turns Data on or off. |
-| `dialect` | `mssql` | when enabled | Database dialect. Fabric supports `mssql`. |
+| `dialect` | `mssql` \| `postgresql` | when enabled | Database dialect. Capacity-backed Fabric apps use `mssql`. A [Pro workspace](/docs/deploy/pro-workspaces) requires `postgresql`. [Changed in 2.1](/docs/reference/changelog#rayfin-21) [Experimental](/docs/reference/changelog#feature-status) |
 | `allowIntrospection` | boolean | no | Enables GraphQL `__schema` / `__type` introspection. Defaults to false when omitted. |
 | `path` | string | no | Data package directory relative to the project root. |
 | `buildCommand` | string | no | Command to run before entity compilation. |

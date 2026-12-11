@@ -41,6 +41,8 @@ A Fabric app lives inside a Fabric workspace, and the workspace needs usable Fab
 
 Pass `--capacity-id <capacity-guid>` to choose a capacity explicitly. Existing recorded deployments keep their current workspace capacity.
 
+A [Pro workspace](/docs/deploy/pro-workspaces) is the exception: `rayfin up --type pro` deploys into a workspace on Pro licensing and never assigns capacity, for apps without Functions, Storage, anonymous data access, or public hosting. [New in 2.1](/docs/reference/changelog#rayfin-21) [Experimental](/docs/reference/changelog#feature-status)
+
 
 ## Prerequisites
 

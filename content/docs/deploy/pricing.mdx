@@ -5,6 +5,8 @@ description: Learn which Fabric services behind a Rayfin app consume capacity un
 
 A Rayfin Fabric app runs on Microsoft Fabric capacity. There are no separate Rayfin charges; you pay for the Fabric Capacity Units consumed by the underlying services.
 
+The exception is a [Pro workspace](/docs/deploy/pro-workspaces), which uses Fabric Pro workspace licensing: `rayfin up --type pro` never lists, starts, or assigns a capacity, and the service enforces any quotas. [New in 2.1](/docs/reference/changelog#rayfin-21) [Experimental](/docs/reference/changelog#feature-status)
+
 
 ## How billing works
 

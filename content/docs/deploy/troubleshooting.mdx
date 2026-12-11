@@ -28,6 +28,7 @@ Match the exact error text from the CLI, then apply the fix. Re-run with `--verb
 | `Workspace Admin permission is required to assign capacity to` | Ask a workspace Admin to assign capacity or promote your role. |
 | `Fabric trials are disabled for this tenant.` | Ask the tenant admin to enable trials or deploy to a workspace that already has capacity. |
 | `Fabric did not finish the workspace capacity assignment within` | Wait for Fabric assignment to finish, then retry. |
+| `PRO_NOT_AVAILABLE`, `WORKSPACE_TYPE_MISMATCH`, `CAPACITY_NOT_ALLOWED_FOR_PRO`, or another code from `rayfin up --type pro` | A [Pro workspace](/docs/deploy/pro-workspaces) deploy failed. Follow `error.recoveryHint` and the [recovery table](/docs/deploy/pro-workspaces#recover-after-a-failure); keep `rayfin/.deployments.json`. [New in 2.1](/docs/reference/changelog#rayfin-21) [Experimental](/docs/reference/changelog#feature-status) |
 
 ## Item and deployment-target errors
 
@@ -107,12 +108,13 @@ See [Storage](/docs/storage) for folder declarations and the Storage commands.
 | `'<audience>' is not a valid custom audience. Use an application ID (GUID) or an https:// or api:// resource URI without a scope, query, or wildcard.` | Fix the audience on the `RayfinContext` type or `udf.connection({ audience })`. See [Connections](/docs/functions/connections). |
 | `services.auth.dynamicClaims.enabled is true, but services.functions is not enabled.` | Enable `services.functions`, or set `services.auth.dynamicClaims.enabled: false`. See [Dynamic claims](/docs/auth/dynamic-claims). |
 | `services.auth.dynamicClaims.enabled is true, but no udf.authClaims provider was found in` | Add a `udf.authClaims` provider to the Functions package, or set `services.auth.dynamicClaims.enabled: false`. |
+| `Duplicate function name '<name>'; first registered at <file>:<line>:<column>.` | Rename or remove one of the `udf.func()` registrations so every exposed name is unique. See [Unique function names](/docs/functions/writing-functions#unique-function-names). [New in 2.1](/docs/reference/changelog#rayfin-21) |
 
 ## Functions deploy errors
 
 | Error text | Fix |
 | --- | --- |
-| `The installed @microsoft/fabric-user-data-functions@<version> ... but this CLI writes '3.0'.` | The Functions worker cannot read the runtime metadata this CLI writes, so the CLI blocks the Functions build. Run `npm install @microsoft/fabric-user-data-functions@2.0.0` in the Functions package so it matches the CLI version, then redeploy. [New in 2.0](/docs/reference/changelog#rayfin-20) |
+| `The installed @microsoft/fabric-user-data-functions@<version> ... but this CLI writes '3.0'.` | The Functions worker cannot read the runtime metadata this CLI writes, so the CLI blocks the Functions build. Run `npm install @microsoft/fabric-user-data-functions@2.1.0` in the Functions package so it matches the CLI version, then redeploy. [New in 2.0](/docs/reference/changelog#rayfin-20) |
 
 See [Deploying functions](/docs/functions/deploying) for the rest of the Functions deploy.
 
@@ -122,6 +124,7 @@ See [Deploying functions](/docs/functions/deploying) for the rest of the Functio
 | --- | --- |
 | `Dialect is required when Data module is enabled` | Set `services.data.dialect: mssql` in `rayfin.yml`. |
 | Destructive schema change warning | Review operations and use `--force` only when the data loss is expected. |
+| `Details: Schema drift detected — the database may have been changed outside Rayfin. Nothing was applied.` | The deployed database changed outside Rayfin. Open the drift CSV the command saved, then adopt the repairable tables with [`rayfin up db repair`](/docs/reference/cli/up#up-db-repair) [New in 2.0](/docs/reference/changelog#rayfin-20) [Experimental](/docs/reference/changelog#feature-status) and apply again. `--force` does not bypass drift. |
 | GraphQL `Internal server error` after deploy | Add explicit `max` values to every `@text()` field, then apply the schema. |
 | HTTP 403 `ANONYMOUS_DATA_ACCESS_BLOCKED_BY_TENANT_ADMIN` | The schema grants the `anonymous` role a permission. Ask a Fabric tenant administrator to turn on **Enable anonymous data access for Fabric Apps (Preview)** for the app owner, or remove the anonymous permission. See [Permissions](/docs/data/permissions). |
 | `Unsupported TypeScript <version> at <path>. Rayfin tooling supports ^5.7.2 \|\| ^6.0.2.` | Install a supported TypeScript in the schema package, for example `npm install --save-dev "typescript@^5.7.2"`, and commit the lockfile. [New in 2.0](/docs/reference/changelog#rayfin-20) |
@@ -138,14 +141,16 @@ Use the exact error text from my failed `npx rayfin up` or `npx rayfin up status
 
 ## Source-oriented notes for agents
 
-The CLI error strings above come from the 2.0.0 packages. In `@microsoft/rayfin-cli`:
+The CLI error strings above come from the 2.1.0 packages. In `@microsoft/rayfin-cli`:
 `dist/errors.js`, `dist/commands/capacity-options.js`, `dist/auth/auth-errors.js`,
 `dist/utils/static-hosting-utils.js`, `dist/utils/storage-apply.js`,
 `dist/utils/storage-config-generator.js`, `dist/utils/functions-metadata-generator.js`,
-`dist/utils/functions-worker-compat.js`, `dist/commands/up/render.js`, and
+`dist/utils/functions-worker-compat.js`, `dist/utils/drift-output.js`,
+`dist/commands/db-heal.js`, `dist/commands/up/render.js`, and
 `dist/commands/up/dynamic-claims-preflight.js`. In `@microsoft/rayfin-tools-common`:
 `dist/workflows/fabric-readiness/steps/*.js`,
 `dist/workflows/up/steps/ensure-static-hosting-posture.js`,
 `dist/workflows/up/steps/deploy-static.js`, `dist/services/runtime-settings/errors.js`,
+`dist/services/workspace-licenses/*.js`, `dist/workflows/up/licensed-workflow.js`,
 `dist/config/serviceDependencies.js`, `dist/config/validateConnectors.js`, and
 `dist/services/data/node/typescript-*.js`.

@@ -64,7 +64,11 @@ that constructor was removed in 2.0.
 
 Do not call `RayfinClient.create` with `VITE_RAYFIN_API_URL` and
 `VITE_RAYFIN_PUBLISHABLE_KEY` directly in deployed code. That bakes the source stage into
-the bundle. To find client construction that skips `resolveRayfinConfig()`, search for:
+the bundle. It also loses sign-in recovery after the workspace moves to another capacity:
+with the resolved values and `runtimeConfig`, Fabric sign-in re-reads `rayfin.config.json`
+and retries once against the new backend URL.
+[New in 2.1](/docs/reference/changelog#rayfin-21) To find client construction that skips
+`resolveRayfinConfig()`, search for:
 
 ```bash
 grep -rn "RayfinClient.create" src/

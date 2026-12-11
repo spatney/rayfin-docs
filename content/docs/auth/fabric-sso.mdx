@@ -460,6 +460,7 @@ The function exists for backward compatibility with older Fabric portals.
 | `STATE_MISMATCH` | The response state did not match the request state. | Retry the flow from the start and investigate repeated failures as a security issue. |
 | `SESSION_NOT_ESTABLISHED` | A handoff completed but no authenticated session was installed. | Check backend auth configuration and SDK package versions. |
 | Session not persisting | `RayfinClient` is configured with the wrong backend or publishable key. | Confirm `baseUrl` and `publishableKey` match the deployed or dev backend. |
+| Sign-in fails after the workspace moved to another capacity | The page still holds the backend URL from before the move, so exchanging the handoff code fails. | Create the client with the `baseUrl`, `publishableKey`, and `runtimeConfig` from [`resolveRayfinConfig()`](/docs/deploy/deployment-pipelines#resolve-config-before-creating-the-client): the popup and embedded flows then re-read `rayfin.config.json` and retry once with the new backend URL. If sign-in still fails, or the app passes `VITE_RAYFIN_API_URL` directly, redeploy with `npx rayfin up`. [New in 2.1](/docs/reference/changelog#rayfin-21) |
 
 ```prompt title="Add Fabric SSO sign-in"
 Add Fabric SSO sign-in to my Rayfin 2.0 browser app.

@@ -52,6 +52,50 @@ the listed operations and accept the loss:
 npx rayfin up db apply --force
 ```
 
+## When the database changed outside Rayfin
+
+Rayfin records the schema it applied. If someone changes the deployed database directly — for
+example adds a column to a managed table in a SQL editor — the next apply can find drift that
+blocks it: the apply stops with `409 Conflict`, applies nothing, and saves a drift CSV that
+sorts each table into **Repairable**, **Needs manual attention**, or **Skipped**. `--force`
+does not bypass it. Skipped differences alone do not block: the apply reports them and
+continues. Tables that need manual attention, such as a column type the entity layer cannot
+represent, must be fixed in the database before apply succeeds.
+
+### Adopt the changes with repair
+
+[New in 2.0](/docs/reference/changelog#rayfin-20) [Experimental](/docs/reference/changelog#feature-status)
+
+To keep the database changes, adopt them into your entity code with `rayfin up db repair`,
+then apply again:
+
+```bash
+npx rayfin up db repair --table Todos --dry-run
+npx rayfin up db repair --table Todos
+npx rayfin up db apply
+```
+
+> [!WARNING]
+> Schema repair is experimental and runs only when the service has schema recovery turned
+> on for the app; otherwise it reports `Schema recovery is not enabled for this app; nothing to repair.`
+> Repair edits entity files under `rayfin/data` and Rayfin's recorded schema, never the
+> database, so it cannot undo a change. Review the entity diff before you apply.
+
+See [`up db repair`](/docs/reference/cli/up#up-db-repair) for the selection options, the
+drift CSV, and every result code.
+
+```prompt title="Recover from schema drift in my Rayfin app"
+`npx rayfin up db apply` in my Rayfin 2.1 project stopped with "Schema drift detected" and
+saved a drift CSV. Read https://rayfin.ai/docs/reference/cli/up.md first. Show me the CSV
+path and group its tables into Repairable, Needs manual attention, and Skipped. Do not run
+db apply again, do not use --force or --skip-drift-check, and do not change the database.
+For the repairable tables, run `npx rayfin up db repair --table <name> --dry-run` and show
+me the exact entity edits. Only after I approve them, run the same command without
+--dry-run, show me the diff under rayfin/data, and wait for my go-ahead before
+`npx rayfin up db apply`. If repair reports that schema recovery is not enabled for this
+app, stop and tell me.
+```
+
 ## Verify the change actually reached the server
 
 > [!WARNING]
@@ -110,6 +154,10 @@ once you have confirmed the data loss is acceptable.
 
 **`rayfin up db apply` fails outright** — wait for services to report healthy
 (`rayfin up status`) before retrying.
+
+**`rayfin up db apply` fails with `409 Conflict` and `Schema drift detected`** — the
+deployed database changed outside Rayfin and nothing was applied. See
+[When the database changed outside Rayfin](#when-the-database-changed-outside-rayfin).
 
 **Enabling `data` without a `dialect`** — `rayfin.yml` requires `dialect: mssql` whenever
 `services.data.enabled` is `true`. Omitting it causes a 400 error at apply time.

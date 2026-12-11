@@ -16,6 +16,8 @@ troubleshooting section — for the full fix.
 | `Entity name 'Date' is a built-in GraphQL scalar type reserved by the platform` | The entity name collides with a GraphQL built-in type | Rename the class, or pass another name with `@entity('EventDate')` |
 | `Failed to acquire authentication token` | Not signed in, or no OS credential storage available | `rayfin login`; on machines without a keychain add `--encryption-fallback-enabled` |
 | `rayfin up db apply` refuses to run, warns of data loss | The pending change drops a column/table or alters a type | Review the change; re-run with `--force` only once you accept the loss |
+| `409 Conflict` with `Schema drift detected — the database may have been changed outside Rayfin. Nothing was applied.` | The deployed database no longer matches the schema Rayfin recorded | Read the drift CSV; adopt repairable tables with `rayfin up db repair`; see [Schema drift detected](#schema-drift-detected-409-conflict) |
+| `PRO_NOT_AVAILABLE`, `POSTGRESQL_REQUIRED_ON_PRO`, or another `*_ON_PRO` code | The Fabric environment does not support Pro yet, or the app uses something Pro does not support | See [Pro workspace errors](#pro-workspace-errors) |
 | A newly added entity isn't readable right after a deploy that reported success | The schema migration step hadn't finished applying, or the client/cache is stale | Run `rayfin up status`; confirm schema apply completed before querying the new entity |
 | Deployment fails with `401` or `403` | Your Fabric session expired | `rayfin login`, then retry `rayfin up` |
 | `The Fabric capacity assigned to this workspace is exhausted and cannot create another Rayfin item.` | The workspace has no room for another item | Target another workspace with `--workspace-id`, or pass `--capacity-id`; see [Deployment troubleshooting](/docs/deploy/troubleshooting) |
@@ -28,6 +30,7 @@ troubleshooting section — for the full fix.
 | HTTP 502 from a function call while `npm run dev` is running | A local Functions host is configured but not running | Restart `npm run dev`; see [Run functions locally](/docs/functions/local-development) |
 | `The installed @microsoft/fabric-user-data-functions@<version> ... but this CLI writes '3.0'.` | The functions project's worker is older than the 2.0 CLI | Install `@microsoft/fabric-user-data-functions` at the CLI's exact version; see [Functions worker is older than the CLI](#functions-worker-is-older-than-the-cli) |
 | `A window handle must be configured` when the local Functions host starts | The functions `host.json` allows a Preview extension bundle older than 4.49.0 | Set `extensionBundle.version` to `[4.49.0, 5.0.0)`; see [Run functions locally](/docs/functions/local-development) |
+| `Duplicate function name '<name>'; first registered at <file>:<line>:<column>.` | Two `udf.func()` registrations expose the same name | Rename or remove one; see [Duplicate function name](#duplicate-function-name) |
 | `MISSING_BASE_URL`, `MISSING_AUTH_MODE`, or `INVALID_CONFIG` when the app starts | The 2.0 client was built with 1.x options or without an auth adapter | Use `RayfinClient.create` with `auth`; see [Client construction errors](#client-construction-errors) |
 | `The built bundle is not parseable JavaScript` from `rayfin up` | The frontend bundle still contains TC39 decorator syntax | Enable Stage 3 decorators in the SWC plugin; see [The built bundle is not parseable JavaScript](#the-built-bundle-is-not-parseable-javascript) |
 | `Unsupported TypeScript <version> at <path>.` | Schema compilation needs TypeScript `^5.7.2 \|\| ^6.0.2` | Update TypeScript in the schema package |
@@ -64,7 +67,8 @@ MSSQL. Rayfin's metadata provider can fail to build a GraphQL schema from that c
 
 **Cause:** `rayfin.yml` has `services.data.enabled: true` but no `dialect` key.
 
-**Fix:** add `dialect: mssql` (Fabric apps support MSSQL only) under `services.data`:
+**Fix:** add `dialect: mssql` under `services.data`. Capacity-backed Fabric apps use MSSQL;
+only a [Pro workspace](/docs/deploy/pro-workspaces) uses `postgresql`.
 
 ```yaml title="rayfin/rayfin.yml"
 services:
@@ -88,6 +92,39 @@ npx rayfin up db apply --force
 ```
 
 Never pass `--force` without reviewing what will be dropped.
+
+### "Schema drift detected" (409 Conflict)
+
+**Symptom:** `rayfin up` or `rayfin up db apply` fails with
+`DAB server responded with error: 409 Conflict` and
+`Details: Schema drift detected — the database may have been changed outside Rayfin. Nothing was applied.`
+
+**Cause:** someone changed the deployed database directly, so it no longer matches the
+schema Rayfin recorded. If the drift stopped a full `rayfin up`, earlier deploy steps were
+not rolled back.
+
+**Fix:** open the drift CSV whose path the command printed; by default it is saved under
+`~/.rayfin/drift`. Adopt the tables it lists as repairable into your entity code with
+[`rayfin up db repair`](/docs/reference/cli/up#up-db-repair)
+[New in 2.0](/docs/reference/changelog#rayfin-20) [Experimental](/docs/reference/changelog#feature-status),
+review the diff, then apply again. Tables that need manual attention must be restored in
+the database. `--force` does not bypass drift, and `--skip-drift-check` only hides it.
+
+### Pro workspace errors
+
+[New in 2.1](/docs/reference/changelog#rayfin-21) [Experimental](/docs/reference/changelog#feature-status)
+
+**Symptom:** `rayfin up --type pro`, `rayfin workspace create`, or a deploy to a recorded Pro
+workspace fails with a code such as `PRO_NOT_AVAILABLE`, `POSTGRESQL_REQUIRED_ON_PRO`,
+`FUNCTIONS_NOT_SUPPORTED_ON_PRO`, or `WORKSPACE_RECOVERY_CONFLICT`.
+
+**Cause:** the Fabric environment does not support Fabric Apps on Pro yet, the app uses
+something Pro does not support, or an earlier provisioning run is unfinished.
+
+**Fix:** read `error.code` and `error.recoveryHint`, then follow the
+[recovery table](/docs/deploy/pro-workspaces#recover-after-a-failure). Keep
+`rayfin/.deployments.json`, and never recreate a workspace or app whose creation outcome is
+unknown.
 
 ### A newly added entity isn't readable after a deploy that reported success
 
@@ -316,6 +353,20 @@ has no value in the deployed item.
 **Fix:** run `npx rayfin secret set API_KEY --describe="What the key is for"`, then
 redeploy. See [Secrets in functions](/docs/functions/secrets).
 
+### Duplicate function name
+
+[New in 2.1](/docs/reference/changelog#rayfin-21)
+
+**Symptom:** `rayfin up`, including `--dry-run`, or type generation under `rayfin dev` fails
+with `The functions project has errors:` followed by
+`Duplicate function name '<name>'; first registered at <file>:<line>:<column>.`
+
+**Cause:** two `udf.func()` registrations in the functions project expose the same name.
+
+**Fix:** rename or remove one registration so every exposed name is unique, then rerun. Do
+not use names that differ only by case either; they collide as local routes. See
+[Unique function names](/docs/functions/writing-functions#unique-function-names).
+
 ### HTTP 502 from a function call during development
 
 **Symptom:** while `npm run dev` is running, `client.functions.<name>.invoke()` fails with
@@ -477,7 +528,8 @@ returned claims that do not match the deployed contract (`AUTH_CLAIMS_INVALID_OU
 
 **Fix:** see [Dynamic auth claims](/docs/auth/dynamic-claims). To stop a failing provider
 without redeploying functions, set `services.auth.dynamicClaims.enabled: false` and run
-any deploy.
+`npx rayfin up --exclude-services functions`, `npx rayfin up`, or `npx rayfin dev`.
+`npx rayfin up staticapp deploy` does not apply the change.
 
 ### Session not persisting
 
@@ -516,6 +568,19 @@ or click sign in to see the error.
 a previous flow, or a replay attempt.
 
 **Fix:** retry the sign-in flow from scratch.
+
+### Sign-in fails after the workspace moved to another capacity
+
+[New in 2.1](/docs/reference/changelog#rayfin-21)
+
+**Cause:** the page still calls the backend URL from before the move, so exchanging the
+Fabric handoff code fails.
+
+**Fix:** create the client with the `baseUrl`, `publishableKey`, and `runtimeConfig` that
+`resolveRayfinConfig()` returns; Fabric sign-in then re-reads `rayfin.config.json` and
+retries once against the new backend URL. If sign-in still fails, or the app passes
+`VITE_RAYFIN_API_URL` to `RayfinClient.create` directly, redeploy with `npx rayfin up`. See
+[Follow a backend that moved](/docs/reference/sdk/rayfin-client#follow-a-backend-that-moved).
 
 ## See also
 

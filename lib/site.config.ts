@@ -23,8 +23,8 @@ export const siteConfig = {
   },
 
   /** Rayfin package versions this documentation set was written against. */
-  sdkVersion: '2.0.0',
-  cliVersion: '2.0.0',
+  sdkVersion: '2.1.0',
+  cliVersion: '2.1.0',
 
   /** npm package names documented by the SDK reference section. */
   packages: [

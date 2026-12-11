@@ -17,20 +17,27 @@ npx rayfin up
    `additionalPayload` blocks, custom audiences declared on Functions, and the dynamic
    claims contract, which is regenerated from the `udf.authClaims` provider. A failure
    stops the deploy before anything changes in Fabric.
-   [New in 2.0](/docs/reference/changelog#rayfin-20)
+   [New in 2.0](/docs/reference/changelog#rayfin-20) Since 2.1 it also rejects
+   [duplicate function names](/docs/functions/writing-functions#unique-function-names).
+   [Changed in 2.1](/docs/reference/changelog#rayfin-21)
 2. Resolves the target workspace from flags, `RAYFIN_WORKSPACE_ID`, recorded deployments,
-   or prompt.
-3. Creates or reuses a Fabric AppBackend item.
-4. Applies runtime settings from `rayfin.yml`.
-5. Applies the Data API Builder configuration when `services.data.enabled: true`.
-6. Applies Storage folder declarations when `services.storage.enabled: true`.
+   or prompt. A [Pro workspace](/docs/deploy/pro-workspaces), or `--type pro`, switches to
+   the Pro path, which assigns no capacity.
+   [New in 2.1](/docs/reference/changelog#rayfin-21) [Experimental](/docs/reference/changelog#feature-status)
+3. Builds the data schema and generates the Data API Builder configuration when
+   `services.data.enabled: true`, so a schema build failure stops the deploy before the item
+   is created or changed. [Changed in 2.1](/docs/reference/changelog#rayfin-21)
+4. Creates or reuses a Fabric AppBackend item.
+5. Applies runtime settings from `rayfin.yml`.
+6. Applies the Data API Builder configuration from step 3.
+7. Applies Storage folder declarations when `services.storage.enabled: true`.
    [Changed in 2.0](/docs/reference/changelog#rayfin-20)
-7. Writes `rayfin/.deployments.json` and public values in `rayfin/.env`.
-8. Applies declared connector configuration.
-9. Builds static hosting when enabled and not excluded, and uploads it unless nothing
-   changed since the last successful deployment.
-   [New in 2.0](/docs/reference/changelog#rayfin-20)
-10. Builds and deploys Functions when `services.functions.enabled: true`, then updates
+8. Writes `rayfin/.deployments.json` and public values in `rayfin/.env`.
+9. Applies declared connector configuration.
+10. Builds static hosting when enabled and not excluded, and uploads it unless nothing
+    changed since the last successful deployment.
+    [New in 2.0](/docs/reference/changelog#rayfin-20)
+11. Builds and deploys Functions when `services.functions.enabled: true`, then updates
     the stored [dynamic claims](/docs/auth/dynamic-claims) contract if the deployed
     provider changed it. [New in 2.0](/docs/reference/changelog#rayfin-20)
 
@@ -49,11 +56,13 @@ npx rayfin up
 | `--env-file <path>` | `rayfin/.env` | `.env` file containing Fabric app properties and interpolation variables. |
 | `-v, --verbose` | `false` | Enable verbose output. |
 | `--json` | `false` | Output deployment result as JSON. |
+| `--output <mode>` | — | Output format: `interactive`, `plain`, or `json`. Also accepted before `up` as a root option. |
 | `-y, --yes` | `false` | Auto-accept confirmation prompts. |
 | `--encryption-fallback-enabled` | `false` | Allow plaintext token storage when the OS keychain is unavailable. |
 | `--exclude-services <names>` | — | Comma-separated services to skip during deployment. Supported: `staticHosting`, `functions`. Runtime settings remain unchanged. `functions` is new in 1.36. [Changed in 1.36](/docs/reference/changelog#rayfin-136) |
 | `--force-static-deploy` | `false` | Upload static content even when it is unchanged since the last successful deployment. [New in 2.0](/docs/reference/changelog#rayfin-20) |
 | `--provider <provider>` | `fabric` | Reserved; only `fabric` is supported. |
+| `--type <type>` | — | Workspace license type for this deployment. The only value is `pro`; see [Pro workspaces](/docs/deploy/pro-workspaces). [New in 2.1](/docs/reference/changelog#rayfin-21) [Experimental](/docs/reference/changelog#feature-status) |
 
 > [!WARNING]
 > `--force` permits destructive schema changes and the removal of non-empty Storage
@@ -87,7 +96,8 @@ npx rayfin up --workspace "My Workspace" --dry-run
 
 Since 1.36, a dry run validates local inputs and resolves the workspace. It does not deploy,
 apply schema, modify runtime settings, upload Functions, upload static content, or write a
-new Fabric item.
+new Fabric item. A dry run for a Pro target follows the Pro rules instead; see
+[Preview a Pro deploy](/docs/deploy/pro-workspaces#preview-a-pro-deploy).
 
 Use JSON for automation:
 
@@ -139,6 +149,11 @@ Lists Fabric deployments recorded in `rayfin/.deployments.json`.
 | --- | --- |
 | `--json` | Output as JSON. |
 
+A [Pro workspace](/docs/deploy/pro-workspaces) recorded without an app is listed as
+`workspace recorded; run rayfin up to deploy`. In JSON, a Pro record also has a `state` of
+`workspace-only`, `in-progress`, or `succeeded`.
+[New in 2.1](/docs/reference/changelog#rayfin-21)
+
 ## `up switch`
 
 ```bash
@@ -171,6 +186,116 @@ endpoint.
 | `--drift-file <path>` | `~/.rayfin/drift` | Save detected schema drift CSV at this path. [New in 2.0](/docs/reference/changelog#rayfin-20) |
 | `--overwrite` | `false` | Replace the `--drift-file` if it already exists. [New in 2.0](/docs/reference/changelog#rayfin-20) |
 | `--skip-drift-check` | `false` | Skip the schema drift check (escape hatch if it blocks an unchanged database). [New in 2.0](/docs/reference/changelog#rayfin-20) |
+
+When the service finds drift that blocks the apply — the deployed database no longer matches
+the schema Rayfin recorded, for example after someone changed a managed table directly — the
+apply stops with `409 Conflict`, applies nothing, and saves a drift CSV. The report groups
+tables as **Repairable**, **Needs manual attention**, or **Skipped**; Skipped differences
+alone do not block, so the apply reports them and continues. When the report lists
+repairable tables, it ends with
+`To adopt the repairable tables into your entity code, run: rayfin up db repair`. See
+[`up db repair`](#up-db-repair).
+
+`--skip-drift-check`, or `RAYFIN_SKIP_DRIFT_CHECK=1`, bypasses detection only; it adopts
+nothing and can let a migration run against an unexpected schema. `--force` does not bypass
+drift. Detection runs on the service: when it reports no drift, including when it does not
+check drift for the app, a `--drift-file` run prints
+`No schema drift reported; no file written.`
+
+## `up db repair`
+
+[New in 2.0](/docs/reference/changelog#rayfin-20) [Experimental](/docs/reference/changelog#feature-status)
+
+```bash
+npx rayfin up db repair --table Todos --dry-run
+npx rayfin up db repair --table Todos
+```
+
+Adopts changes made directly in the deployed database into your entity code. Repair reads the
+live database and, one table at a time, edits the entity file under `rayfin/data` and then
+updates Rayfin's recorded schema for that table. It never changes the database, restores
+data, or turns an unmanaged table into a new entity. The command shipped hidden in 2.0;
+since 2.1 `rayfin up db --help` lists it. [Changed in 2.1](/docs/reference/changelog#rayfin-21)
+
+> [!WARNING]
+> Schema repair is experimental. The command is listed in help, but it runs only when the
+> service has schema recovery turned on for the app. Otherwise it prints
+> `Schema recovery is not enabled for this app; nothing to repair.` and exits `0` with
+> nothing changed. A server without repair support fails with `REPAIR_NOT_SUPPORTED`. Review
+> the entity diff before the next `rayfin up db apply`: repair checks each edit, but in rare
+> cases may get something wrong.
+
+| Option | Default | Description |
+| --- | --- | --- |
+| `--all` | `false` | Repair every table that can be repaired. |
+| `--table <name>` | — | Repair this table. Repeat for more tables. |
+| `--from <path>` | — | Repair the tables marked `repair` in a drift CSV saved by `db apply`. |
+| `--dry-run` | `false` | Show the edits repair would make and write nothing. |
+
+Choose exactly one of `--all`, `--table`, or `--from`. Without a selection, repair asks
+which tables to repair in an interactive terminal. With `--yes`, `--json` or
+`--output json`, in CI, or without a terminal, it never prompts and fails with
+`REPAIR_NO_SELECTION`; `--yes` does not mean `--all`.
+
+### Repair from a drift CSV
+
+The CSV saved by `db apply` has the header `table,category,detail,decision,row_id`.
+Selection is per table, not per column: one change repair cannot adopt blocks that table's
+whole repair, while other repairable tables can still be selected. To choose tables in the
+file:
+
+1. Copy the CSV to a new file, so the original stays as evidence.
+2. Set `decision` to `repair` on the `repairable` rows you want to adopt. Change no other
+   cell, and keep every `row_id` intact.
+3. Preview, then repair with the same selection:
+
+```bash
+npx rayfin up db repair --from ./drift-decisions.csv --dry-run
+npx rayfin up db repair --from ./drift-decisions.csv
+```
+
+A CSV describes the schema at the moment it was written. If the database changed since, repair
+stops with `REPAIR_STALE` and changes nothing; run `npx rayfin up db apply` again for a
+current file.
+
+### What repair can adopt
+
+| Live column | Entity declaration |
+| --- | --- |
+| `UNIQUEIDENTIFIER` | `@uuid()` |
+| `NVARCHAR(n)`, `NVARCHAR(MAX)` | `@text({ max: n })`, `@text()` |
+| `INT`, `BIT` | `@int()`, `@boolean()` |
+| `DATETIME2` | `@date()` |
+| `DECIMAL(p,s)` with precision up to 28 | `@decimal({ precision: p, scale: s })` |
+| Nullable column | `optional: true` and an optional property |
+| Literal default, except date and time defaults | `default:` |
+
+Repair also removes fields for dropped columns and updates supported size, nullability, and
+default changes. It keeps role and auth decorators, custom plurals, unrelated options,
+comments, and formatting. It never adopts primary key, foreign key, unique, or check
+constraint changes.
+
+### Read the result
+
+With `--json`, repair prints one object whose `status` is `repaired` (with the new
+`schemaVersion`), `dry_run`, `nothing_to_do`, or `error` (with a `code`). Read it together
+with the exit code. Repair writes each entity file before it records that table's schema, so
+a failed run can still leave edits behind: inspect the diff before retrying.
+
+| Result | What to do |
+| --- | --- |
+| `nothing_to_do` with `reason: disabled` | Schema recovery is not on for this app. Restore the database to the recorded schema instead, or ask the app's administrator. |
+| `nothing_to_do` with `reason: no_drift` | Nothing to adopt. |
+| `REPAIR_STALE` | The database changed since the CSV was written. Run `npx rayfin up db apply` for a current file, then select again. |
+| `REPAIR_NOT_REPAIRABLE`, `REPAIR_CODE_NOT_SAFE` | The named table needs manual attention, or its entity code is a shape repair cannot edit safely. Fix it by hand; do not bypass the check. |
+| `REPAIR_TABLE_NOT_FOUND` | Check the table name against the current report. |
+| `REPAIR_NO_SELECTION` | Pass `--all`, `--table`, or `--from`. |
+| `REPAIR_NOT_SUPPORTED` | The server does not support repair. Restore the database to the schema Rayfin has on record, then apply again. |
+
+After repairing, review the entity diff, then run `npx rayfin up db apply` or `npx rayfin up`.
+Use `rayfin up db repair` for a deployed app, including while `rayfin dev` uses its Fabric
+backend. `rayfin init ai-files` installs the `rayfin-schema-drift` skill, which walks a
+coding agent through this workflow; see [`rayfin init ai-files`](/docs/reference/cli/ai-files).
 
 ## `up storage apply`
 
@@ -286,6 +411,7 @@ metadata declaration used for typing and documentation.
 | `connectors block in rayfin.yml has validation errors:` | A connector entry is invalid. An `additionalPayload` on a Category A connector, or one over 64 KiB or nested deeper than 32 levels, stops the deploy before any remote call. [Changed in 2.0](/docs/reference/changelog#rayfin-20) | Fix the listed entries. `--json` output includes the `invalid-connectors` code and a `hint`. |
 | `'<audience>' is not a valid custom audience. Use an application ID (GUID) or an https:// or api:// resource URI without a scope, query, or wildcard.` | A Functions connection declares an invalid custom audience. The deploy stops before any remote call. [New in 2.0](/docs/reference/changelog#rayfin-20) | Use an application ID or a resource URI. See [Connections](/docs/functions/connections). |
 | `services.auth.dynamicClaims.enabled is true, but services.functions is not enabled.` | Dynamic claims need a deployed `udf.authClaims` provider. [New in 2.0](/docs/reference/changelog#rayfin-20) | Enable `services.functions`, or set `services.auth.dynamicClaims.enabled: false`. See [Dynamic claims](/docs/auth/dynamic-claims). |
+| `Duplicate function name '<name>'; first registered at <file>:<line>:<column>. Rename or remove duplicate registrations so every exposed function name is unique.` | Two `udf.func()` registrations expose the same name. The deploy, including `--dry-run`, stops before any remote call. [New in 2.1](/docs/reference/changelog#rayfin-21) | Rename or remove one registration. See [Unique function names](/docs/functions/writing-functions#unique-function-names). |
 
 ```prompt title="Deploy without publishing Functions"
 Run `npx rayfin up --exclude-services functions --dry-run` in my Rayfin project to verify

@@ -6,7 +6,7 @@ description: Build a Fabric-authenticated todo app end to end, from a per-user d
 This walkthrough builds a todo list where every signed-in user sees only their own items —
 a `Todo` entity secured with row-level security, a typed data client, and a React UI, ending
 with a live deploy to a Fabric app. It follows the bundled `todoapp` template that Rayfin
-2.0.0 ships, so you can read each step against the files in your own project.
+2.1.0 ships, so you can read each step against the files in your own project.
 
 ## What you'll build
 
@@ -158,7 +158,7 @@ the services the app registers:
 - `functionsService()` from `@microsoft/rayfin-functions` provides `client.functions`.
 
 `AppClient` is inferred from `createClient`, so its type always matches what is registered.
-This file matches the 2.0.0 todo template.
+This file matches the 2.1.0 todo template.
 
 ```typescript title="src/services/rayfinClient.ts"
 import { browserSession } from '@microsoft/rayfin-auth';
@@ -259,7 +259,7 @@ next to `@microsoft/rayfin-client`. See
 
 Wrap every `client.data.Todo` call in a small service module.
 This is also where the app decides *whose* todos it is writing: `user_id` is set from the signed-in session on create and is never accepted from the caller.
-This file matches the 2.0.0 todo template.
+This file matches the 2.1.0 todo template.
 
 ```typescript title="src/services/todos.ts"
 import { getRayfinClient, isLocalBackend } from './rayfinClient';
@@ -358,7 +358,7 @@ See [Testing a Rayfin app](/docs/recipes/testing) for that test-only seam.
 
 The page loads the list on mount and reloads it after every add, toggle, and delete. Its
 `TodoRow` component renders one todo with a completion toggle and a delete button.
-This file matches the 2.0.0 todo template.
+This file matches the 2.1.0 todo template.
 
 ```tsx title="src/pages/HomePage.tsx"
 import { useCallback, useEffect, useState } from 'react';

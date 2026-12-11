@@ -25,7 +25,7 @@ Run the installed CLI to see the exact names available in your version:
 npx rayfin init --list-templates
 ```
 
-In Rayfin 2.0.0 the visible built-ins are:
+In Rayfin 2.1.0 the visible built-ins are:
 
 | CLI name | Display name | Notes |
 | --- | --- | --- |
@@ -39,8 +39,8 @@ In Rayfin 2.0.0 the visible built-ins are:
 Every bundled template's `dev` script is `rayfin dev`; `dev:frontend` starts the frontend
 without recursively invoking the CLI.
 
-The bundled templates pin every Rayfin dependency to the CLI's release line (`^2.0.0` for
-the 2.0 CLI), so a generated app does not mix Rayfin release lines.
+The bundled templates pin every Rayfin dependency to the CLI's release line (`^2.1.0` for
+the 2.1.0 CLI), so a generated app does not mix Rayfin release lines.
 [Changed in 2.0](/docs/reference/changelog#rayfin-20)
 
 ## Scaffold from a built-in template
@@ -122,7 +122,7 @@ interactive picker.
 | Project-local | `.rayfin\template-registries.yml` |
 | Bundled | `@microsoft/rayfin-cli` `assets/template-registries.yml` |
 
-The bundled 2.0.0 registry contains a protected first-class `dataapp` entry pointing at
+The bundled 2.1.0 registry contains a protected first-class `dataapp` entry pointing at
 `https://github.com/microsoft/fabric-apps-analytic-templates` with `ref: v1` and
 `templateName: Data App`.
 

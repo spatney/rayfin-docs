@@ -73,6 +73,7 @@ Paths organize objects; they do not grant access. The folder's `@role()` policy 
 - `expiresInSeconds` sets the lifetime of the temporary upload or download URL, not of the object. The service clamps it.
 - `upload()` builds `object` from the request, because the service does not return the committed object: `id` is empty, and `size` is `0` for a `ReadableStream`. Use `list()` to read server-assigned values.
 - `list()` returns at most `limit` items. Pass the returned `continuation` to the next call for another page.
+- `list()` items carry a read-only `status` of `Active` or `Deleting`; it defaults to `Active` when an older service omits it. A `Deleting` file allows only `delete()`: the service rejects uploading over it and downloading it. [New in 2.1](/docs/reference/changelog#rayfin-21)
 - `delete()` resolves after the service finishes the delete.
 
 Every operation creates one `correlationId`, sends it on every request it makes, and returns it — include it when you report a problem.
@@ -91,6 +92,27 @@ export async function saveReport(pdfBytes: Uint8Array) {
   });
 }
 ```
+
+## Show files that are being deleted
+
+[New in 2.1](/docs/reference/changelog#rayfin-21)
+
+Use each item's `status` to disable actions the service would reject while a delete is in progress:
+
+```typescript title="src/services/attachments.ts"
+import { rayfinClient } from './rayfinClient';
+
+export async function listAttachments() {
+  const { items } = await rayfinClient.storage.Attachment.list({ limit: 50 });
+  return items.map((item) => ({
+    path: item.path,
+    size: item.size,
+    deleting: item.status === 'Deleting',
+  }));
+}
+```
+
+Render a `deleting` row without download or replace actions, and keep its delete action available.
 
 ## Show a downloaded image
 
@@ -198,10 +220,10 @@ export async function uploadAttachment(file: File): Promise<string> {
 `Aborted` means the `AbortSignal` you passed was aborted. `NotFound` means the folder or object does not exist. The complete code list is in the [`@microsoft/rayfin-storage` reference](/docs/reference/sdk/rayfin-storage#errors).
 
 ```prompt title="Add file upload and download to a Rayfin app"
-In my Rayfin 2.0 app, add a small file manager for the existing Storage folder `Attachment` (client.storage.Attachment on the client created with RayfinClient.create and storage: storageService<AppStorageSchema>()).
+In my Rayfin 2.1 app, add a small file manager for the existing Storage folder `Attachment` (client.storage.Attachment on the client created with RayfinClient.create and storage: storageService<AppStorageSchema>()).
 
 1. Upload: a file input that calls client.storage.Attachment.upload(path, file), where path is the complete object path. Use file.name alone unless I ask for directories. Paths must not start or end with '/', contain empty, '.', or '..' segments, or use backslashes. There is no prefix option.
-2. List: show client.storage.Attachment.list({ limit: 20 }) results with item.path and item.size, and load more pages by passing the returned continuation.
+2. List: show client.storage.Attachment.list({ limit: 20 }) results with item.path and item.size, and load more pages by passing the returned continuation. When item.status is 'Deleting', show the row as being deleted and offer only delete.
 3. Download: call download(item.path), turn result.stream into a Blob with new Response(result.stream).blob(), and offer it with an object URL that is revoked afterwards.
 4. Delete: call delete(item.path) after a confirmation, then refresh the list.
 5. Catch errors with isStorageError from @microsoft/rayfin-storage and show a message for Conflict, TooLarge, UnsupportedContentType, InvalidName, PermissionDenied, and Unauthenticated, including error.correlationId for anything else. Do not retry automatically.

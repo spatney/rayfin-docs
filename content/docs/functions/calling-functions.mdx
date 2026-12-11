@@ -18,7 +18,7 @@ Call functions from browser code through `client.functions.<name>.invoke(...)`. 
 Install `@microsoft/rayfin-functions` in the frontend package at the same version as your other Rayfin packages. The 2.0 client no longer depends on it, so your `package.json` must declare it:
 
 ```bash
-npm install @microsoft/rayfin-functions@2.0.0
+npm install @microsoft/rayfin-functions@2.1.0
 ```
 
 Register `functionsService<AppFunctionsSchema>()` in `services` when you create the client, passing the generated `AppFunctionsSchema` as its type argument:
@@ -129,7 +129,7 @@ The bundled Vite templates register the `@microsoft/rayfin-local-dev` adapter. W
 For an older or custom Vite app, install and register the adapter:
 
 ```bash
-npm install @microsoft/rayfin-local-dev@2.0.0
+npm install @microsoft/rayfin-local-dev@2.1.0
 ```
 
 ```typescript title="vite.config.ts"

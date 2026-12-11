@@ -111,7 +111,7 @@ The connection string identifies where telemetry goes. It grants no read access,
 Install `@microsoft/rayfin-telemetry` at your Rayfin version, with its pinned peer dependencies at exactly these versions:
 
 ```bash
-npm install @microsoft/rayfin-telemetry@2.0.0 @microsoft/opentelemetry-browser@0.1.0-beta.2 @opentelemetry/api@1.9.1 @opentelemetry/api-logs@0.222.0 @opentelemetry/resources@2.11.0
+npm install @microsoft/rayfin-telemetry@2.1.0 @microsoft/opentelemetry-browser@0.1.0-beta.2 @opentelemetry/api@1.9.1 @opentelemetry/api-logs@0.222.0 @opentelemetry/resources@2.11.0
 ```
 
 In a Universal App project, run it from the project root with `-w @rayfin-app/frontend`. `@microsoft/rayfin-client` is a peer dependency too; your app already has it. See the [`@microsoft/rayfin-telemetry` reference](/docs/reference/sdk/rayfin-telemetry) for the full API.
@@ -313,7 +313,7 @@ npx rayfin up
 
 | Symptom | Fix |
 | --- | --- |
-| `telemetry` is not a known command | Upgrade every Rayfin package, including the CLI, to 2.0.0. The commands need no feature flag. |
+| `telemetry` is not a known command | Upgrade every Rayfin package, including the CLI, to 2.1.0. The commands need no feature flag. |
 | `enable` succeeded but the served `rayfin.config.json` has no connection string | Deploy with `rayfin up`; `enable` only edits `rayfin.yml`. If it is still missing, ask your Fabric environment operator to confirm telemetry enablement and server-written runtime configuration for the workspace. |
 | `initTelemetry()` warns that Observability is not configured | The client has no connection string. Create it with `runtimeConfig` from `resolveRayfinConfig()`, and test the deployed app rather than `npm run dev`. |
 | `initTelemetry()` warns that new options are ignored | Only the first initialization on a page counts. Reload the page to change options. |
@@ -341,7 +341,7 @@ In my Rayfin 2.0 project, set up Observability for the deployed Fabric app.
 
 1. Run `npx rayfin telemetry enable` and confirm rayfin/rayfin.yml has services.telemetry.enabled: true. Never put a connection string or resource ID in rayfin.yml.
 2. Show me the output of `npx rayfin up --dry-run`, and run `npx rayfin up` only after I approve the target workspace.
-3. In the frontend package, install @microsoft/rayfin-telemetry@2.0.0 and its exact peer versions: @microsoft/opentelemetry-browser@0.1.0-beta.2, @opentelemetry/api@1.9.1, @opentelemetry/api-logs@0.222.0, and @opentelemetry/resources@2.11.0.
+3. In the frontend package, install @microsoft/rayfin-telemetry@2.1.0 and its exact peer versions: @microsoft/opentelemetry-browser@0.1.0-beta.2, @opentelemetry/api@1.9.1, @opentelemetry/api-logs@0.222.0, and @opentelemetry/resources@2.11.0.
 4. Make sure the existing Rayfin client is created with RayfinClient.create and the runtimeConfig returned by resolveRayfinConfig(). Reuse that client; do not create a second one.
 5. Add a browser-only startup call to initTelemetry({ runtimeConfig: client.runtimeConfig, serviceName: '<app-name>-frontend' }) from @microsoft/rayfin-telemetry/browser, outside React render and effects and after any consent the app requires. Keep the defaults: no Fetch/XHR, console, or error instrumentation.
 6. Add a temporary validation path that emits one 'observability.smoke_test' log record with logs.getLogger(...).emit from @opentelemetry/api-logs and then awaits forceFlush() on the handle.

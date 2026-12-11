@@ -4,7 +4,7 @@ description: Test Rayfin data and auth logic in Vitest without calling Fabric, u
 ---
 
 A Rayfin frontend can be tested without calling Fabric from the test process.
-The 2.0.0 todo template already has two useful seams:
+The 2.1.0 todo template already has two useful seams:
 
 1. `AuthProvider` accepts an `IAuthService`, so tests can pass a stub object instead of opening a Fabric sign-in flow.
 2. `src/services/todos.ts` gets the client and `isLocalBackend()` from `src/services/rayfinClient.ts` before every data operation, so tests can mock that one module to force the in-memory branch or to return a stand-in client.
@@ -21,7 +21,7 @@ In my Rayfin 2.0 React + Vite project created from the todoapp template, set up 
 
 Vitest runs in `jsdom` so React components can render.
 The config keeps the app's `@/*` import alias, enables Stage 3 decorators in the SWC plugin the same way `vite.config.ts` does so tests can import decorated entity classes, and loads a setup file before each test file.
-This file matches the 2.0.0 todo template.
+This file matches the 2.1.0 todo template.
 
 ```typescript title="vitest.config.ts"
 import react from '@vitejs/plugin-react-swc';
@@ -58,7 +58,7 @@ export default defineConfig({
 
 `jsdom` does not provide the same `localStorage` behavior as a browser.
 Rayfin auth code reads and writes session state through browser storage, so the setup file provides a minimal implementation and clears it between tests.
-This file matches the 2.0.0 todo template.
+This file matches the 2.1.0 todo template.
 
 ```typescript title="src/__tests__/setup.ts"
 import '@testing-library/jest-dom';
@@ -97,7 +97,7 @@ beforeEach(() => {
 Production code never imports `MockAuthService` or `RayfinAuthService` directly.
 It depends on an `IAuthService` interface instead.
 
-This interface and helper match the 2.0.0 todo template.
+This interface and helper match the 2.1.0 todo template.
 
 ```typescript title="src/services/IAuthService.ts"
 /** Trimmed view of the authenticated user shown in the UI. */
@@ -164,7 +164,7 @@ export function toAuthUser(user: {
 
 At runtime, `bootstrapAuth()` reads the generated Vite environment variables, initializes the Rayfin client, and chooses an auth service.
 In 2.0 it also passes the runtime config's `tenantId` to the Fabric sign-in options.
-This file matches the 2.0.0 todo template.
+This file matches the 2.1.0 todo template.
 
 ```typescript title="src/services/bootstrap.ts"
 import { resolveRayfinFunctionsBaseUrl } from '@microsoft/rayfin-local-dev';
@@ -246,7 +246,7 @@ That keeps tests independent of generated environment variables, Fabric SSO, loc
 
 ## MockAuthService scope caveat
 
-The 2.0.0 todo template still includes `MockAuthService` for the localhost branch of `bootstrapAuth()`.
+The 2.1.0 todo template still includes `MockAuthService` for the localhost branch of `bootstrapAuth()`.
 That implementation signs in to a local backend with fixture credentials, which is outside this documentation site's Fabric-only product scope.
 `rayfin dev` writes the Fabric backend URL to `VITE_RAYFIN_API_URL`, so the template uses `RayfinAuthService` during development and after deployment.
 
@@ -259,7 +259,7 @@ For tests, pass an `IAuthService` stub instead of using `MockAuthService`.
 
 Both data-seam techniques below mock `src/services/rayfinClient.ts`, so it helps to know its exports.
 `initRayfinClient()` builds the client once with `RayfinClient.create`, `getRayfinClient()` returns it, `isLocalBackend()` reports the localhost branch, and `AppClient` is the client type inferred from `createClient`.
-This file matches the 2.0.0 todo template.
+This file matches the 2.1.0 todo template.
 
 ```typescript title="src/services/rayfinClient.ts"
 import { browserSession } from '@microsoft/rayfin-auth';
@@ -349,7 +349,7 @@ export function isLocalBackend(): boolean {
 `src/services/todos.ts` checks `isLocalBackend()` before every operation.
 When it is `true`, the service uses an in-memory array instead of `client.data.Todo`.
 In 2.0, `updateTodo` resolves with no value in both branches; the page reloads its selected list after a change instead of reading the row back.
-This file matches the 2.0.0 todo template.
+This file matches the 2.1.0 todo template.
 
 ```typescript title="src/services/todos.ts"
 import { getRayfinClient, isLocalBackend } from './rayfinClient';
@@ -447,7 +447,7 @@ The in-memory tests run with `isLocalBackend()` returning `true`.
 The remote tests set it to `false` and return a real 2.0 client whose global `fetch` is stubbed, so they check the GraphQL request the SDK sends without a network call.
 That client's `browserSession({ storage: false, autoRefreshToken: false, multiTabSync: false })` keeps it from touching storage, starting a refresh timer, or syncing across tabs, and `client.dispose()` releases it after each test.
 
-The following file matches the 2.0.0 todo template.
+The following file matches the 2.1.0 todo template.
 
 ```typescript title="src/__tests__/todos.test.ts"
 import { browserSession } from '@microsoft/rayfin-auth';
@@ -574,7 +574,7 @@ describe('todos service (remote mode with the real SDK)', () => {
 
 To test the remote branch without building GraphQL responses, make `getRayfinClient()` return a plain object that has only the members `todos.ts` calls: `client.auth.getSession()` and `client.data.Todo`.
 Cast it to the `AppClient` type that `rayfinClient.ts` exports.
-The template does not ship this file; it runs against the 2.0.0 template unchanged.
+The template does not ship this file; it runs against the 2.1.0 template unchanged.
 
 ```typescript title="src/__tests__/todos.remote.test.ts"
 import type { OpaqueSession } from '@microsoft/rayfin-auth';
@@ -660,7 +660,7 @@ A missing member fails the test with a `TypeError`, which shows that the service
 [Changed in 2.0](/docs/reference/changelog#rayfin-20)
 
 In 2.0, the template's `RayfinAuthService` and `MockAuthService` take any object with an `auth` member (`{ readonly auth: Auth }`) instead of the whole client.
-This file matches the 2.0.0 todo template.
+This file matches the 2.1.0 todo template.
 
 ```typescript title="src/services/RayfinAuthService.ts"
 import type { Auth } from '@microsoft/rayfin-auth';
@@ -723,7 +723,7 @@ export class RayfinAuthService implements IAuthService {
 ```
 
 A test can pass a stub `auth` and mock the Fabric sign-in functions, so no popup or iframe handshake runs.
-The template does not ship this file; it runs against the 2.0.0 template unchanged.
+The template does not ship this file; it runs against the 2.1.0 template unchanged.
 
 ```typescript title="src/__tests__/RayfinAuthService.test.ts"
 import type { Auth, OpaqueSession } from '@microsoft/rayfin-auth';
@@ -790,7 +790,7 @@ describe('RayfinAuthService', () => {
 ## Test `AuthProvider` directly
 
 Start with a small provider test before exercising a page.
-The first test confirms the injected auth service is used and the provider finishes its initial session check; it ships with the 2.0.0 todo template.
+The first test confirms the injected auth service is used and the provider finishes its initial session check; it ships with the 2.1.0 todo template.
 The second covers a 2.0 template change: when the on-load sign-in fails, `AuthProvider` now exposes the message as `error` instead of discarding it, and the template's `AuthPage` displays it. [Changed in 2.0](/docs/reference/changelog#rayfin-20)
 
 ```tsx title="src/__tests__/AuthProvider.test.tsx"
@@ -862,7 +862,7 @@ A page-level test combines both replacements:
 3. Assert on the UI and on spies over the service functions.
 
 The template's `HomePage` adds, toggles, and deletes todos, then reloads the list after each change.
-The template does not ship this test file; it runs against the 2.0.0 template's `HomePage` unchanged.
+The template does not ship this test file; it runs against the 2.1.0 template's `HomePage` unchanged.
 
 ```tsx title="src/__tests__/HomePage.test.tsx"
 import { fireEvent, render, screen } from '@testing-library/react';

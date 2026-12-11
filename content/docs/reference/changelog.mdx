@@ -6,7 +6,7 @@ tags: [changelog, release notes, whats new, upgrade, versions, migration]
 
 Every `@microsoft/rayfin-*` package — the SDK packages, the connectors, the CLI, and
 `@microsoft/create-rayfin` — ships with the same version number. These docs are written
-against Rayfin **2.0.0**.
+against Rayfin **2.1.0**.
 
 ## Version tags
 
@@ -36,6 +36,137 @@ npx rayfin --version
 ```
 
 On Windows PowerShell, use `npm ls --depth=0 | Select-String '@microsoft/'`.
+
+## Upgrade to 2.1
+
+Rayfin 2.1 has no breaking API changes for a 2.0 project. On 1.x, complete
+[Upgrade to 2.0](#upgrade-to-20) first, installing `2.1.0` wherever it says `2.0.0`. Steps 3
+through 6 apply only when your project uses that feature.
+
+1. **Update the packages.** Set every `@microsoft/rayfin-*` dependency — plus
+   `@microsoft/fabric-user-data-functions` and `@microsoft/rayfin-local-dev` — to `2.1.0`
+   in each `package.json`, including the functions package's own, then run `npm install`.
+   `@microsoft/rayfin-telemetry` 2.1 requires `@microsoft/rayfin-client` 2.1, so upgrade
+   them together.
+2. **Refresh the agent files.** Run `npx rayfin init ai-files install` to pick up the
+   updated Rayfin skills. See [`rayfin init ai-files`](/docs/reference/cli/ai-files).
+3. **Functions.** Give every `udf.func()` a unique name, and do not rely on names that
+   differ only by case. A duplicate now stops `rayfin up`, including `--dry-run`, and type
+   generation. See [Unique function names](/docs/functions/writing-functions#unique-function-names).
+4. **Storage.** Every `list()` item now has a read-only `status`. Disable download and
+   replace actions for `Deleting` items. See
+   [Show files that are being deleted](/docs/storage/files#show-files-that-are-being-deleted).
+5. **Dynamic claims.** To switch a failing provider off, set `enabled: false` and run
+   `npx rayfin up --exclude-services functions`; `rayfin up staticapp deploy` never applied
+   that change. See [Turn dynamic claims off](/docs/auth/dynamic-claims#turn-dynamic-claims-off).
+6. **Runtime config.** If the frontend passes `VITE_RAYFIN_API_URL` to
+   `RayfinClient.create` directly, create the client from `resolveRayfinConfig()` instead,
+   so Fabric sign-in recovers after the workspace moves to another capacity. See
+   [Follow a backend that moved](/docs/reference/sdk/rayfin-client#follow-a-backend-that-moved).
+7. **Verify.** Run the type-check, tests, and production build — including the functions
+   project — then `npx rayfin up --dry-run`, `npx rayfin up`, and `npx rayfin up status`.
+
+```prompt title="Upgrade my Rayfin project to 2.1.0"
+Upgrade my Rayfin 2.0 project to Rayfin 2.1.0. Read
+https://rayfin.ai/docs/reference/changelog.md first.
+
+1. Set every @microsoft/rayfin-* dependency, plus @microsoft/fabric-user-data-functions and
+   @microsoft/rayfin-local-dev where present, to exactly 2.1.0 in every package.json
+   (including the functions package), then run npm install. Keep
+   @microsoft/rayfin-telemetry and @microsoft/rayfin-client on the same version.
+2. Run `npx rayfin init ai-files install` to refresh the Rayfin agent skills.
+3. If the project has Functions, list every udf.func() name across the functions source
+   files and rename any duplicates, including names that differ only by case.
+4. If the project uses Storage, find each list() result the UI renders and disable download
+   and replace for items whose status is 'Deleting'.
+5. If any code calls RayfinClient.create with VITE_RAYFIN_API_URL directly, switch it to the
+   baseUrl, publishableKey, and runtimeConfig returned by resolveRayfinConfig().
+6. Run the type-check, tests, and build for every workspace including functions, then run
+   npx rayfin up --dry-run and report the result before deploying.
+```
+
+## Rayfin 2.1
+
+Released 2026-11-20. The headline changes:
+
+- **Pro workspaces** (experimental). `rayfin up --type pro` and
+  `rayfin workspace create --type pro` deploy without Fabric capacity. A Pro app has no
+  Functions, Storage, anonymous access, or public hosting, and Pro data uses PostgreSQL.
+- **Schema repair is listed in help** (experimental). `rayfin up db repair`, which shipped
+  hidden in 2.0, adopts changes made directly in the deployed database into your entity code
+  after drift blocks an apply.
+- **Sign-in follows a moved backend.** Fabric SSO retries once against the new backend URL
+  after the workspace moves to another capacity.
+- **Unique function names** are checked before anything deploys.
+- **Storage file status** marks files that are being deleted.
+
+### Rayfin 2.1.0
+
+Released 2026-11-20.
+
+#### Deploy and CLI
+
+- Pro workspaces: `rayfin up --type pro` creates a `<project-id>-pro` workspace on Pro
+  licensing, or reuses the recorded one, and deploys into it without listing, starting, or
+  assigning capacity; `rayfin workspace create --type pro` creates and records the workspace
+  only. The CLI checks the app first and keeps every server-returned ID in
+  `rayfin/.deployments.json` for recovery. Needs Fabric Apps on Pro in the environment.
+  [Experimental](/docs/reference/changelog#feature-status)
+  [Pro workspaces](/docs/deploy/pro-workspaces), [`rayfin workspace`](/docs/reference/cli/workspace)
+- `rayfin up db repair`, registered but hidden in 2.0, is listed in `rayfin up db --help`. It
+  adopts direct database changes into entity code from a drift report, by `--table`, `--all`,
+  or a reviewed drift CSV with `--from`, and runs only when the service has schema recovery
+  on for the app. [Experimental](/docs/reference/changelog#feature-status)
+  [`up db repair`](/docs/reference/cli/up#up-db-repair),
+  [Schema changes](/docs/data/migrations#when-the-database-changed-outside-rayfin)
+- `rayfin up` builds the data schema and generates its configuration before it creates or
+  changes the app item, so a schema build error stops the deploy earlier.
+  [What `rayfin up` does](/docs/reference/cli/up#what-it-does)
+- `rayfin up --help` lists `--output`, and `up list` marks a Pro workspace that has no app
+  yet. [`rayfin up`](/docs/reference/cli/up)
+- `rayfin init` runs `npm install` in a Functions package it scaffolds, so the first
+  `rayfin up` can bundle it. [What init writes](/docs/reference/cli/init#what-init-writes)
+- `rayfin`, `rayfin --help`, and `rayfin --version` render without loading the command tree
+  or starting CLI usage telemetry. [Telemetry](/docs/reference/cli/telemetry#not-collected)
+- `rayfin init ai-files` ships a core skill with Pro deployment rules, and an auth-claims
+  skill that names the commands that apply the kill switch.
+  [Managed items](/docs/reference/cli/ai-files#managed-items)
+
+#### Functions
+
+- A `udf.func()` name used twice in the functions project stops `rayfin up`, including
+  `--dry-run`, before any remote change, and type generation reports it, including under
+  `rayfin dev`. A second `udf.authClaims()` provider fails the same check.
+  [Unique function names](/docs/functions/writing-functions#unique-function-names)
+
+#### Auth and client
+
+- When the client is created from `resolveRayfinConfig()` values, the Fabric SSO popup and
+  embedded flows re-read `rayfin.config.json` after a failed handoff-code exchange and retry
+  once if the backend URL changed — for example after the workspace moved to another
+  capacity. [Follow a backend that moved](/docs/reference/sdk/rayfin-client#follow-a-backend-that-moved),
+  [Fabric SSO](/docs/auth/fabric-sso#troubleshooting)
+- These docs now say that `rayfin up staticapp deploy` does not apply a change to
+  `services.auth.dynamicClaims.enabled`; it writes settings only when it first registers a
+  hosting URL. Use `rayfin up --exclude-services functions` as the kill switch.
+  [Turn dynamic claims off](/docs/auth/dynamic-claims#turn-dynamic-claims-off)
+
+#### Storage
+
+- `list()` items carry a read-only `status` of `Active` or `Deleting`, defaulting to
+  `Active`; a `Deleting` file allows only delete.
+  [Upload and download files](/docs/storage/files#show-files-that-are-being-deleted),
+  [`@microsoft/rayfin-storage`](/docs/reference/sdk/rayfin-storage#storageobjectref)
+- If background cleanup of a removed folder fails, `rayfin up storage apply` picks it up
+  again. [Remove a folder](/docs/storage#remove-a-folder)
+
+#### Templates and packages
+
+- The bundled templates depend on `^2.1.0`. The `dataapp` template's build fails when
+  `fabric-app-data generate` writes no output, instead of shipping an app without its Fabric
+  data bindings. [Templates](/docs/reference/cli/templates)
+- `@microsoft/rayfin-telemetry` 2.1 peer-depends on `@microsoft/rayfin-client` `^2.1.0-alpha`.
+  [`@microsoft/rayfin-telemetry`](/docs/reference/sdk/rayfin-telemetry#installation)
 
 ## Upgrade to 2.0
 
@@ -147,6 +278,23 @@ Released 2026-11-12. The headline changes:
 - **Observability** (experimental) allocates an Application Insights resource per app and
   queries it with `rayfin telemetry`.
 - **TypeScript 6** is supported for schema compilation.
+
+### Rayfin 2.0.1
+
+Released 2026-11-17.
+
+- **Universal App visuals** — the `visuals` capability pack moves to Fabric visuals 5.3 and
+  adds slicers and the Interaction Manager, which cross-filters and cross-highlights
+  semantic-model visuals on the same page, with a new `visual-interactivity` agent skill.
+  [Capability packs](/docs/start/project-structure#capability-packs)
+- **Universal App analytics** — the `analytics` pack's `schema:sql` and `schema:refresh`
+  scripts run `@microsoft/fabric-app-semantic-model-tools` instead of bundled scripts, and
+  the pack no longer writes the obsolete `services.connectors.enabled`.
+  [Capability packs](/docs/start/project-structure#capability-packs)
+- **Guide** — the installed `@microsoft/rayfin-guide`, which `rayfin docs` and the MCP server
+  search, adds the 2.0 release notes and a 2.0 upgrade guide.
+  [`rayfin docs`](/docs/reference/cli/docs)
+- The SDK packages have no API changes.
 
 ### Rayfin 2.0.0
 
@@ -362,7 +510,7 @@ Released 2026-11-12.
   [List templates](/docs/reference/cli/templates#list-templates)
 - `rayfin init ai-files` adds the `rayfin-auth-claims` and `rayfin-schema-drift` skills and
   installs the Storage skill by default.
-  [Managed items in 2.0.0](/docs/reference/cli/ai-files#managed-items-in-200)
+  [Managed items](/docs/reference/cli/ai-files#managed-items)
 - `rayfin docs` serves the guides installed with the CLI when the project has no
   `@microsoft/rayfin-guide` package. [Guide fallback](/docs/reference/cli/docs#guide-fallback)
 - Templates create the client with `RayfinClient.create`, declare the 2.0 adapter packages,
@@ -624,4 +772,6 @@ Released 2026-09-17.
 | Connectors — Eventhouse (formerly Kusto) | Experimental, held | Existing connectors keep working once migrated to `type: eventhouse`; new ones cannot be added. |
 | Storage | Generally available since 2.0 | Remote-only; no feature flag. Experimental in 1.35 and 1.36. |
 | Observability (`rayfin telemetry`) | Experimental | New in 2.0. Needs Fabric service-side enablement for the workspace. |
+| Pro workspaces (`rayfin up --type pro`, `rayfin workspace create`) | Experimental | New in 2.1. No CLI feature flag; the Fabric environment must support Fabric Apps on Pro. Data must use the Pro-only `postgresql` dialect; no Functions, Storage, anonymous data access, or public hosting. |
+| Schema repair (`rayfin up db repair`) | Experimental | Shipped hidden in 2.0; listed in help since 2.1. Runs only when the service has schema recovery on for the app. |
 | Deep linking | Rolling out per tenant | Check `isSupported()` before relying on it. |

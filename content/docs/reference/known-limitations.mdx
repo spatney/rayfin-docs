@@ -1,6 +1,6 @@
 ---
 title: Known limitations
-description: Current constraints in Rayfin 2.0 — service availability, functions, connectors, the data client, Data API Builder, relationships, auth, and schema apply — each with a workaround.
+description: Current constraints in Rayfin 2.1 — service availability, functions, connectors, the data client, Data API Builder, relationships, auth, and schema apply — each with a workaround.
 ---
 
 This page lists the current constraints Rayfin builders run into most often, grouped by
@@ -63,6 +63,21 @@ available in every tenant yet.
 
 **Workaround:** call `isSupported()` before you show a share button or rely on the URL
 carrying state, and keep the app fully usable when it resolves to `undefined`.
+
+### Pro workspaces need Fabric Apps on Pro, and support a narrower app
+
+[New in 2.1](/docs/reference/changelog#rayfin-21) [Experimental](/docs/reference/changelog#feature-status)
+
+`rayfin up --type pro` needs no CLI feature flag, but the target Fabric environment must
+support Pro workspace licensing and Fabric Apps on Pro; otherwise it fails with
+`PRO_NOT_AVAILABLE`. A Pro app cannot use Functions, a dynamic claims provider, Storage,
+anonymous data grants, or public static hosting.
+Data in a Pro app must use the `postgresql` dialect, and the CLI does not migrate an
+existing database. In 2.1.0 a Pro `--dry-run` cannot verify data permissions, so it stops
+with `PRO_DATA_PREVIEW_UNVERIFIED` for an app with data enabled.
+
+**Workaround:** deploy an app that needs any of those features to a capacity-backed
+workspace with `rayfin up`. See [Pro workspaces](/docs/deploy/pro-workspaces).
 
 ## Functions
 
@@ -387,6 +402,19 @@ option, for example `@decimal({ column: '$price' }) price!: number;`.
 **Workaround:** run `npx rayfin up` once to create the app, then use the `db apply`
 subcommand for schema-only changes.
 
+### Schema repair needs service-side schema recovery
+
+[New in 2.0](/docs/reference/changelog#rayfin-20) [Experimental](/docs/reference/changelog#feature-status)
+
+`rayfin up db repair` adopts changes made directly in the deployed database into entity code
+only when the service has schema recovery turned on for the app; otherwise it reports
+`Schema recovery is not enabled for this app; nothing to repair.` It adopts supported column
+changes only: never constraint changes, unmanaged tables, or columns such as `BIGINT`,
+`VARCHAR`, `IDENTITY`, or `DECIMAL` with precision above 28. It never changes the database.
+
+**Workaround:** restore the database to the schema Rayfin has on record, then run
+`npx rayfin up db apply`. See [`up db repair`](/docs/reference/cli/up#up-db-repair).
+
 ### Schema compilation needs TypeScript 5.7.2 or later
 
 [Changed in 2.0](/docs/reference/changelog#rayfin-20)
@@ -431,8 +459,10 @@ entity, keep `Source({ table: '...' })` pointing at the original table.
 Setting `services.data.enabled: true` in `rayfin.yml` without a `dialect` fails at deploy
 time with `Dialect is required when Data module is enabled`.
 
-**Workaround:** always pair `data.enabled: true` with `dialect: mssql` — the only dialect
-Fabric apps support. See [Errors and troubleshooting](/docs/reference/errors).
+**Workaround:** always pair `data.enabled: true` with `dialect: mssql`, the dialect
+capacity-backed Fabric apps use. A Pro workspace requires `dialect: postgresql` instead; see
+[Pro workspaces](/docs/deploy/pro-workspaces). See
+[Errors and troubleshooting](/docs/reference/errors).
 
 ### `@text()` without `max` breaks GraphQL schema generation on MSSQL
 

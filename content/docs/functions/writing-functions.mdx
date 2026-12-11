@@ -58,6 +58,21 @@ udf.func(
 
 Do not export bare functions and expect Rayfin to discover them. Typegen and deployment metadata are based on `udf.func(...)` registrations.
 
+## Unique function names
+
+[New in 2.1](/docs/reference/changelog#rayfin-21)
+
+Each name passed to `udf.func()` must be unique across the functions project's source files. Names are compared exactly and case-sensitively, as the deployment service compares them. Do not use names that differ only by case, such as `listUsers` and `ListUsers`: deployment treats them as distinct, but the local Azure Functions host compares routes case-insensitively, so they conflict under `rayfin dev`. Unrelated local helpers with the same name do not conflict.
+
+A duplicate registration blocks `rayfin up`, including `--dry-run`, before any remote change, and it stops type generation, including the watcher under `rayfin dev`, which retries when you edit the source. The error names the duplicate and where it was first registered:
+
+```text
+The functions project has errors:
+  src/function_app.ts:24:3: Duplicate function name 'listUsers'; first registered at src/function_app.ts:12:3. Rename or remove duplicate registrations so every exposed function name is unique.
+```
+
+Rename or remove the duplicate, then rerun the command; Rayfin never renames or drops a registration for you. A project can also register only one [`udf.authClaims()`](/docs/auth/dynamic-claims) provider: a second one fails with `udf.authClaims() can only be registered once; first registered at <file>:<line>:<column>.` `rayfin up --exclude-services functions` skips this check because it deploys no function metadata.
+
 ## Use `RayfinContext` for server context
 
 Add a `RayfinContext` parameter when a handler needs Rayfin data, the caller's identity, secrets, tokens, or runtime metadata. Pass your app's data schema type as the first type argument so `getDataClient()` is typed.

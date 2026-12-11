@@ -32,7 +32,7 @@ Category A connectors generate entity configuration for Data API Builder. Catego
 connectors expose function-style operations.
 
 `connector types`, `connector search`, and `connector add` list only authorable types. In
-2.0.0, `eventhouse` is absent, and `connector add --type eventhouse` fails with
+2.1.0, `eventhouse` is still absent, and `connector add --type eventhouse` fails with
 `Connector type "eventhouse" is not available in this release. Supported types: [fabric-sqlanalytics, fabric-warehouse, fabric-sqldatabase, fabric-semanticmodel, fabriciqmcp].`
 
 [Changed in 2.0](/docs/reference/changelog#rayfin-20)
@@ -199,7 +199,7 @@ Lists the connector catalog.
 `--json` emits `{ status, schemaVersion, count, types }`. Each type includes `type`,
 `category`, `description`, `defaultAuth`, `allowedAuthTypes`, `dialect`,
 `allowedOperations`, `requiredConfig`, `discoverableItemTypes`, `requiresVersion`, optional
-`defaultVersion`, and version-pinned `packages`. In 2.0.0, `fabriciqmcp` reports an empty
+`defaultVersion`, and version-pinned `packages`. In 2.1.0, `fabriciqmcp` reports an empty
 `requiredConfig` and no discoverable item types.
 
 ## `connector inspect`

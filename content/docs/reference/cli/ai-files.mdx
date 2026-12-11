@@ -7,18 +7,18 @@ description: Install, refresh, disable, and audit Rayfin-managed agent files wit
 agents. Scaffolding runs it automatically; run it again after upgrading the CLI, or when
 `rayfin init ai-files status` reports items that are not `up-to-date`.
 
-## Managed items in 2.0.0
+## Managed items
 
 | Item | ID | Behavior |
 | --- | --- | --- |
 | `AGENTS.md` | one-time install | Seeded only when missing. Never overwritten by `install`, even with `--force`. In 2.0 it also tells agents to catch errors from every sign-in call and show `error.message` instead of swallowing them. [Changed in 2.0](/docs/reference/changelog#rayfin-20) |
 | `.mcp.json` `mcpServers.rayfin` key | `mcp:rayfin` | Owned by Rayfin. The CLI updates only the `mcpServers.rayfin` key and preserves other servers. |
-| `.agents/skills/rayfin/SKILL.md` | `skill:rayfin` | Core Rayfin project skill. |
+| `.agents/skills/rayfin/SKILL.md` | `skill:rayfin` | Core Rayfin project skill. In 2.1 it adds deployment rules for [Pro workspaces](/docs/deploy/pro-workspaces) and for retrying with the IDs saved in `rayfin/.deployments.json`. [Changed in 2.1](/docs/reference/changelog#rayfin-21) |
 | `.agents/skills/rayfin-functions/SKILL.md` | `skill:rayfin-functions` | Functions skill. |
 | `.agents/skills/rayfin-connectors/SKILL.md` | `skill:rayfin-connectors` | Connectors skill. |
 | `.agents/skills/rayfin-storage/SKILL.md` | `skill:rayfin-storage` | Storage skill. Installed by default; in 1.36 it was installed only when the experimental `storage` feature flag or service was enabled. [Changed in 2.0](/docs/reference/changelog#rayfin-20) |
 | `.agents/skills/rayfin-auth-claims/SKILL.md` | `skill:rayfin-auth-claims` | Dynamic auth claims skill. Always installed. [New in 2.0](/docs/reference/changelog#rayfin-20) |
-| `.agents/skills/rayfin-schema-drift/SKILL.md` | `skill:rayfin-schema-drift` | Guidance for a schema apply that is blocked by database drift. Installed unless `RAYFIN_SCHEMA_RECOVERY` is `0` or `false`. [New in 2.0](/docs/reference/changelog#rayfin-20) |
+| `.agents/skills/rayfin-schema-drift/SKILL.md` | `skill:rayfin-schema-drift` | Guidance for a schema apply that is blocked by database drift: it walks the agent through the drift CSV, a [`rayfin up db repair`](/docs/reference/cli/up#up-db-repair) preview, and your approval before any edit. Installed unless `RAYFIN_SCHEMA_RECOVERY` is `0` or `false`. [New in 2.0](/docs/reference/changelog#rayfin-20) |
 
 With `RAYFIN_SCHEMA_RECOVERY` set to `0` or `false`, the CLI stops shipping the
 schema-drift skill: `status` reports an installed copy as `orphaned`, and the next
@@ -41,7 +41,8 @@ managed-item baseline.
 npx rayfin init ai-files install
 ```
 
-Idempotently reconciles managed items with the bundled 2.0.0 assets.
+Idempotently reconciles managed items with the assets bundled in the installed CLI. Run it
+after upgrading to 2.1.0 to pick up the updated skills.
 
 | Option | Default | Description |
 | --- | --- | --- |

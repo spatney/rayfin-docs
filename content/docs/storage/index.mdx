@@ -41,7 +41,7 @@ npx rayfin storage init --dry-run
 Use manual setup when `rayfin storage init` cannot run — for example, in a project managed by another package manager. Install the client package at the same exact version as your other Rayfin packages, in the package that creates your Rayfin client:
 
 ```bash
-npm install @microsoft/rayfin-storage@2.0.0
+npm install @microsoft/rayfin-storage@2.1.0
 ```
 
 Enable Data and Storage:
@@ -215,6 +215,8 @@ Storage apply blocked (409): the following folder(s) are no longer declared but 
 ```
 
 Pass `--force` to `rayfin up storage apply` or `rayfin dev storage apply` only after you have reviewed and accepted that data loss. `rayfin up --force` passes the same authorization to Storage.
+
+If background cleanup of a removed folder fails, run `npx rayfin up storage apply` again; the service picks up the pending cleanup.
 
 Removing the last folder declaration does not remove a deployed folder: with no folders declared, apply is skipped, so the deployed folder stays.
 

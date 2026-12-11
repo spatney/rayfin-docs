@@ -109,7 +109,7 @@ Fabric data sources — see [Wiring connectors into your app](/docs/connectors/c
 
 ```prompt title="Upgrade Rayfin data code to 2.0"
 Upgrade the Rayfin data code in my project to Rayfin 2.0. Install @microsoft/rayfin-client,
-@microsoft/rayfin-auth, @microsoft/rayfin-data, and @microsoft/rayfin-core at 2.0.0, and make
+@microsoft/rayfin-auth, @microsoft/rayfin-data, and @microsoft/rayfin-core at 2.1.0, and make
 sure TypeScript is ^5.7.2 or ^6.0.2. Replace `new RayfinClient<AppSchema>(...)` with
 `RayfinClient.create({ baseUrl, publishableKey, auth: browserSession({ storage: true }),
 services: { data: dataService<AppSchema>() } })`, importing browserSession from

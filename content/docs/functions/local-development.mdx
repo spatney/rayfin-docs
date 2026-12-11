@@ -26,7 +26,7 @@ Both commands use `services.functions.path` from `rayfin.yml`, run the configure
 - An active Fabric deployment from at least one `npx rayfin up`.
 - Node.js 20 or later.
 - Azure Functions Core Tools on `PATH`.
-- `@microsoft/fabric-user-data-functions` at the same version as the CLI — `2.0.0` for Rayfin 2.0. See [Match the worker package to the CLI](/docs/functions#match-the-worker-package-to-the-cli). [Changed in 2.0](/docs/reference/changelog#rayfin-20)
+- `@microsoft/fabric-user-data-functions` at the same version as the CLI — `2.1.0` for Rayfin 2.1. See [Match the worker package to the CLI](/docs/functions#match-the-worker-package-to-the-cli). [Changed in 2.0](/docs/reference/changelog#rayfin-20)
 - A local functions `host.json` whose Preview `extensionBundle.version` range starts at 4.49.0 or later: `[4.49.0, 5.0.0)`. [Changed in 1.36.2](/docs/reference/changelog#rayfin-1362)
 
 `rayfin dev functions apply` checks Node and Core Tools. If Core Tools is missing and the session is interactive, it asks for consent before installing. In non-interactive mode it prints the commands to run and stops.
@@ -181,7 +181,13 @@ Update `host.json` as shown in [Upgrade an existing functions host.json](#upgrad
 
 [Changed in 2.0](/docs/reference/changelog#rayfin-20)
 
-The functions package still uses a worker older than the CLI, so type generation stops before it writes any files. Run the `npm install @microsoft/fabric-user-data-functions@2.0.0` command the CLI prints, in the functions package, then restart the session. See [Match the worker package to the CLI](/docs/functions#match-the-worker-package-to-the-cli).
+The functions package still uses a worker older than the CLI, so type generation stops before it writes any files. Run the `npm install @microsoft/fabric-user-data-functions@2.1.0` command the CLI prints, in the functions package, then restart the session. See [Match the worker package to the CLI](/docs/functions#match-the-worker-package-to-the-cli).
+
+### `Duplicate function name '<name>'; first registered at <file>:<line>:<column>.`
+
+[New in 2.1](/docs/reference/changelog#rayfin-21)
+
+Two `udf.func()` registrations expose the same name. The `[typegen]` watcher reports the error and retries after your next edit, so rename or remove one registration and save. Names that differ only by case are distinct to deployment but still collide as local routes. See [Unique function names](/docs/functions/writing-functions#unique-function-names).
 
 ### HTTP 502 from a local function call
 

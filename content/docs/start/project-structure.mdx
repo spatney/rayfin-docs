@@ -96,8 +96,8 @@ The command patches service flags in `rayfin/rayfin.yml`, merges dependencies in
 | `storage` | Storage and the data service it requires, a starter folder with owner-scoped access, and typed storage on the app client. [New in 2.0](/docs/reference/changelog#rayfin-20) |
 | `functions` | The `packages/functions` package for typed user-defined functions, with `services.functions.auth.type: application`. |
 | `connectors` | The frontend connector SDK and client wiring for existing Fabric sources. Declare the sources with `rayfin connector add`. |
-| `analytics` | The `fabric-semanticmodel` connector and a semantic-model query hook. |
-| `visuals` | Chart and table components for query results. |
+| `analytics` | The `fabric-semanticmodel` connector and a semantic-model query hook with normalized errors. Its `schema:sql` and `schema:refresh` scripts in the frontend package query the model's schema with `@microsoft/fabric-app-semantic-model-tools`. [Changed in 2.0.1](/docs/reference/changelog#rayfin-201) |
+| `visuals` | Vega-Lite charts (`<VegaVisual>`) and data grids (`<DataGrid>`) for query results, with a `validate:visual` script that checks chart specs before they ship. Since 2.0.1 it also adds slicers and the Interaction Manager, which cross-filters and cross-highlights semantic-model visuals on the same page. [Changed in 2.0.1](/docs/reference/changelog#rayfin-201) |
 
 ## rayfin/rayfin.yml
 
@@ -173,7 +173,7 @@ Rayfin decorators are TC39 Stage 3 decorators and require an ES2022 or later tar
 
 ## rayfin/tsconfig.json
 
-The Rayfin CLI compiles your decorated entity files as a TypeScript project. Flat templates include `rayfin/tsconfig.json`, which extends the root `tsconfig.json` and switches to Node.js module resolution, because Node.js loads the compiled entities directly. This file matches the 2.0.0 `todoapp` template:
+The Rayfin CLI compiles your decorated entity files as a TypeScript project. Flat templates include `rayfin/tsconfig.json`, which extends the root `tsconfig.json` and switches to Node.js module resolution, because Node.js loads the compiled entities directly. This file matches the 2.1.0 `todoapp` template:
 
 ```json title="rayfin/tsconfig.json"
 {
@@ -257,7 +257,7 @@ Do not set `emitDecoratorMetadata` to `true`. It requires legacy decorators, whi
 
 [Changed in 2.0](/docs/reference/changelog#rayfin-20)
 
-Templates set an ES2022 target for Vite, esbuild, and dependency pre-bundling so decorator syntax is parsed consistently. They use `@vitejs/plugin-react-swc` with Stage 3 decorators enabled, so frontend code can import entity classes as values — for example for `getFieldConstraints`, `toStandardSchema`, or a connector's `connectorConfig.entities`. This file matches the 2.0.0 `todoapp` template:
+Templates set an ES2022 target for Vite, esbuild, and dependency pre-bundling so decorator syntax is parsed consistently. They use `@vitejs/plugin-react-swc` with Stage 3 decorators enabled, so frontend code can import entity classes as values — for example for `getFieldConstraints`, `toStandardSchema`, or a connector's `connectorConfig.entities`. This file matches the 2.1.0 `todoapp` template:
 
 ```typescript title="vite.config.ts"
 import { rayfinLocalDev } from '@microsoft/rayfin-local-dev/vite';

@@ -13,13 +13,14 @@ Full detail lives in [Known limitations](/docs/reference/known-limitations),
 ## Versions
 
 - Every `@microsoft/rayfin-*` package — SDK, connectors, CLI — shares one version number.
-  Install them all at the **same exact version** (for example `2.0.0`), including
+  Install them all at the **same exact version** (for example `2.1.0`), including
   `@microsoft/fabric-user-data-functions` in the functions project. Mixed versions produce
   type errors or two copies of `@microsoft/rayfin-data`.
 - Read the project's `package.json` before you use an API. Anything tagged
   "New in 2.0" or "Changed in 2.0" on this site does not exist in older packages, and 2.0
   client code does not compile against 1.x packages. To move a 1.x project forward, follow
-  [Upgrade to 2.0](/docs/reference/changelog#upgrade-to-20).
+  [Upgrade to 2.0](/docs/reference/changelog#upgrade-to-20), then
+  [Upgrade to 2.1](/docs/reference/changelog#upgrade-to-21).
 - Run the CLI from the project with `npx rayfin`, so it matches the installed packages.
 
 ## Platform
@@ -33,7 +34,7 @@ Full detail lives in [Known limitations](/docs/reference/known-limitations),
   `rayfin init` creates it.
 - If the frontend imports an entity class as a value and uses `@vitejs/plugin-react-swc`,
   enable Stage 3 decorators in the plugin, as the templates do.
-- Rayfin has one deployment target: a managed **Fabric app** (MSSQL only).
+- Rayfin has one deployment target: a managed **Fabric app**, with MSSQL data. The only exception is an experimental Pro workspace, which requires PostgreSQL.
 - Prefer `npm create @microsoft/rayfin@latest` for new projects — it generates a correct
   tsconfig, schema boilerplate, and agent files.
 
@@ -176,12 +177,14 @@ Full detail lives in [Known limitations](/docs/reference/known-limitations),
 
 - Always declare `services.auth` and `services.data` explicitly in `rayfin.yml`, even as
   `enabled: false`.
-- If `services.data.enabled` is `true`, `dialect` is required — `mssql` is the only
-  supported value. See
+- If `services.data.enabled` is `true`, `dialect` is required — use `mssql`. The one
+  exception is an experimental Pro workspace, which requires `postgresql`; see
+  [Pro workspaces](/docs/deploy/pro-workspaces). Never switch an existing app's dialect for
+  any other reason. See
   [Known limitations](/docs/reference/known-limitations#dialect-is-required-when-the-data-module-is-enabled).
 - If `services.functions.enabled` is `true`, `services.functions.auth.type: application`
   is required.
-- No documented feature needs `RAYFIN_FEATURE_FLAGS` in 2.0. Do not set `storage`,
+- No documented feature needs `RAYFIN_FEATURE_FLAGS` since 2.0. Do not set `storage`,
   `functions`, `connectors`, or `dynamicclaims`; enable dynamic claims with
   `services.auth.dynamicClaims.enabled: true` instead.
 
@@ -194,6 +197,11 @@ Read [Functions](/docs/functions) before writing function code.
   invocation SDK only.
 - Register every function with `udf.func(name, handler, [])`. Bare exported functions are
   not discovered.
+- Give every `udf.func()` a unique exposed name across the functions project. Names are
+  compared exactly, but do not use names that differ only by case, such as `listUsers` and
+  `ListUsers`: they collide as local routes under `rayfin dev`. Since 2.1 a duplicate
+  blocks `rayfin up`, including `--dry-run`, and type generation. Register at most one
+  `udf.authClaims()` provider. [Changed in 2.1](/docs/reference/changelog#rayfin-21)
 - Never hand-edit `rayfin/functions/src/types.ts`; typegen regenerates it.
 - Use `import type` for entity types inside the functions package — a value import pulls
   the decorator runtime into the functions bundle.
@@ -275,6 +283,9 @@ before writing connector code.
 - Register `storageService<AppStorageSchema>()` on the client, and pass full relative
   object paths such as `'reports/2026/q1.pdf'`. There is no `prefix` option.
 - Removing a folder declaration and applying it permanently deletes the folder's objects.
+- `list()` items carry a read-only `status`. A `Deleting` file allows only delete; disable
+  upload, overwrite, and download for it in the UI.
+  [New in 2.1](/docs/reference/changelog#rayfin-21)
 
 ## Deployment
 
@@ -291,6 +302,20 @@ before writing connector code.
   success while a newly added entity is not yet readable.
 - `--force` permits destructive changes (drop table, drop column, alter type). Never use it
   without review.
+- Keep `rayfin/.deployments.json` after a failed deploy and retry with the IDs it saved.
+  If a workspace or app creation has no saved ID, stop for reconciliation: never recreate it
+  blindly, adopt a resource by name, or switch license type.
+- Pro workspaces (`rayfin up --type pro`) need Fabric Apps on Pro in the target environment.
+  Never assume that support is on, and never assign capacity or change license type to work
+  around `PRO_NOT_AVAILABLE`. `--yes`, `--force`, and `--exclude-services` do not bypass
+  Pro restrictions. See [Pro workspaces](/docs/deploy/pro-workspaces).
+  [New in 2.1](/docs/reference/changelog#rayfin-21) [Experimental](/docs/reference/changelog#feature-status)
+- When `rayfin up db apply` stops with `409 Conflict` for schema drift, nothing was applied.
+  Show the user the drift CSV path and the table categories, preview with
+  `rayfin up db repair --table <name> --dry-run`, and repair only after the user approves
+  the exact edits. Repair never changes the database and is not an undo. Never reach for
+  `--skip-drift-check` or `--force` to get past drift.
+  [New in 2.0](/docs/reference/changelog#rayfin-20) [Experimental](/docs/reference/changelog#feature-status)
 - When a user asks you to "build and deploy" or "make it live", run the workflow —
   `rayfin login` → `rayfin up` → `rayfin up status` — rather than printing steps for them
   to run.

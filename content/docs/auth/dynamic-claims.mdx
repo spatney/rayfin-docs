@@ -331,11 +331,14 @@ lack the new claims, so `ctx.getClaims()` throws for them until the user's sessi
 
 ## Turn dynamic claims off
 
-Set `services.auth.dynamicClaims.enabled: false` and run any deploy — `npx rayfin up`,
-`npx rayfin up functions deploy`, `npx rayfin up staticapp deploy`, or `npx rayfin dev`.
-Every settings write sends the `enabled` value from `rayfin.yml`, so this stops the backend
-from calling a failing function without redeploying Functions. New tokens then carry only the
-base claims.
+Set `services.auth.dynamicClaims.enabled: false` and run `npx rayfin up`,
+`npx rayfin up functions deploy`, or `npx rayfin dev`. Every settings write sends the
+`enabled` value from `rayfin.yml`, so this stops the backend from calling a failing function
+without redeploying Functions; `npx rayfin up --exclude-services functions` applies it
+without touching Functions at all. New tokens then carry only the base claims.
+
+`npx rayfin up staticapp deploy` does not apply a change to `enabled`: it writes settings
+only the first time it registers a hosting URL.
 
 ## Entitlements in the app database
 

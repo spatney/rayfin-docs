@@ -16,7 +16,7 @@ appliesTo: "@microsoft/rayfin-telemetry >= 2.0"
 Use the same version as your other Rayfin packages, and install every peer dependency at exactly the pinned version, in the package that builds your frontend:
 
 ```bash
-npm install @microsoft/rayfin-telemetry@2.0.0 @microsoft/opentelemetry-browser@0.1.0-beta.2 @opentelemetry/api@1.9.1 @opentelemetry/api-logs@0.222.0 @opentelemetry/resources@2.11.0
+npm install @microsoft/rayfin-telemetry@2.1.0 @microsoft/opentelemetry-browser@0.1.0-beta.2 @opentelemetry/api@1.9.1 @opentelemetry/api-logs@0.222.0 @opentelemetry/resources@2.11.0
 ```
 
 | Peer dependency | Version | Role |
@@ -25,7 +25,7 @@ npm install @microsoft/rayfin-telemetry@2.0.0 @microsoft/opentelemetry-browser@0
 | `@opentelemetry/api` | `1.9.1` | OpenTelemetry API. |
 | `@opentelemetry/api-logs` | `0.222.0` | Logs API; named log records you emit become custom events. |
 | `@opentelemetry/resources` | `2.11.0` | Builds the `service.name` and Fabric resource attributes. |
-| `@microsoft/rayfin-client` | `^2.0.0-alpha` | Supplies the `RayfinRuntimeConfig` type. The package does not create a client or import the client at runtime. |
+| `@microsoft/rayfin-client` | `^2.1.0-alpha` | Supplies the `RayfinRuntimeConfig` type. The package does not create a client or import the client at runtime. Since 2.1 the peer range starts at 2.1, so upgrade the client together with this package. [Changed in 2.1](/docs/reference/changelog#rayfin-21) |
 
 The peers are not bundled, so the versions in your app stay visible. Use a browser bundler, and initialize only in browser code, never during server rendering. The distribution supports current Chrome, Edge, Firefox, Opera, and Safari.
 

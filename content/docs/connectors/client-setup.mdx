@@ -24,7 +24,7 @@ The 2.0 client depends only on `@microsoft/rayfin-lib`, so the app declares each
 package it uses. Keep every `@microsoft/rayfin-*` package on the same version:
 
 ```bash
-npm install @microsoft/rayfin-client@2.0.0 @microsoft/rayfin-auth@2.0.0 @microsoft/rayfin-connectors@2.0.0
+npm install @microsoft/rayfin-client@2.1.0 @microsoft/rayfin-auth@2.1.0 @microsoft/rayfin-connectors@2.1.0
 ```
 
 Install the connector-specific packages, such as
@@ -435,7 +435,7 @@ it is missing. If any Category A schema.ts registers entity classes in
 
 ```prompt title="Upgrade connector wiring from Rayfin 1.36 to 2.0"
 My Rayfin app uses `ConnectorsRayfinClient` from @microsoft/rayfin-client and I am upgrading
-every @microsoft/rayfin-* package to 2.0.0. Replace each `new ConnectorsRayfinClient<Data,
+every @microsoft/rayfin-* package to 2.1.0. Replace each `new ConnectorsRayfinClient<Data,
 Functions, Connectors>(config, runtime)` with `RayfinClient.create({ baseUrl,
 publishableKey, auth: browserSession({ storage: true }), services: { ..., connectors:
 connectorsService<AppConnectorsSchema>({ configs, runtime }) } })`, where `browserSession`
@@ -449,6 +449,6 @@ them. Import ConnectorConfig, ConnectorConfigs, ConnectorsSchema, and Connectors
 `connectorConfigs: Record<string, ConnectorConfig>`, change it to
 `export const connectorConfigs = { ... } satisfies ConnectorConfigs<AppConnectorsSchema>;`.
 If a Node.js script relied on automatic `cli` host detection, pass `host: { type: 'cli' }`
-explicitly. Install @microsoft/rayfin-auth and @microsoft/rayfin-connectors at 2.0.0, then
+explicitly. Install @microsoft/rayfin-auth and @microsoft/rayfin-connectors at 2.1.0, then
 run the type-check and the production build.
 ```

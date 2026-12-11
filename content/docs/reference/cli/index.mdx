@@ -1,6 +1,6 @@
 ---
 title: CLI
-description: Overview of the rayfin CLI — root options, the Fabric development workflow, and links to every visible command in Rayfin 2.0.0.
+description: Overview of the rayfin CLI — root options, the Fabric development workflow, and links to every visible command in Rayfin 2.1.0.
 ---
 
 Use `@microsoft/rayfin-cli` from a Rayfin project root to scaffold projects, run the local
@@ -45,6 +45,7 @@ the subcommand name.
 | [`init`](/docs/reference/cli/init) | Create a new Rayfin project, add Rayfin to an existing directory, list templates, or manage agent files. |
 | [`dev`](/docs/reference/cli/dev) | Start a local development session against a Fabric Rayfin backend. |
 | [`up`](/docs/reference/cli/up) | Deploy the application to Fabric as a Rayfin item. |
+| [`workspace`](/docs/reference/cli/workspace) | Manage the project workspace: create and record a Pro workspace without deploying an app. [New in 2.1](/docs/reference/changelog#rayfin-21) [Experimental](/docs/reference/changelog#feature-status) |
 | [`secret`](/docs/reference/cli/secret) | Manage secrets for deployed Rayfin items. [Changed in 1.36](/docs/reference/changelog#rayfin-136) |
 | [`functions`](/docs/reference/cli/functions) | Manage Rayfin Functions. [Changed in 1.36](/docs/reference/changelog#rayfin-136) |
 | [`connector`](/docs/reference/cli/connector) | Manage external data connectors. [Changed in 1.36](/docs/reference/changelog#rayfin-136) |
@@ -62,7 +63,8 @@ the subcommand name.
 | [CLI installation](/docs/reference/cli/installation) | Install and update `@microsoft/rayfin-cli`. |
 | [Init](/docs/reference/cli/init) | `rayfin init`, `npm create @microsoft/rayfin`, templates, services, and generated files. |
 | [rayfin dev](/docs/reference/cli/dev) | Fabric-backed local development, `dev storage apply`, and `dev functions apply`. |
-| [Up](/docs/reference/cli/up) | Full deploy, dry runs, service exclusions, static-upload skipping, status, switch, and deploy-only subcommands. |
+| [Up](/docs/reference/cli/up) | Full deploy, dry runs, service exclusions, static-upload skipping, status, switch, schema repair, and deploy-only subcommands. |
+| [Workspace](/docs/reference/cli/workspace) | `rayfin workspace create --type pro` for [Pro workspaces](/docs/deploy/pro-workspaces). |
 | [Env](/docs/reference/cli/env) | Framework `.env.local` generation. |
 | [Docs](/docs/reference/cli/docs) | CLI documentation search and symbol lookup. |
 | [Ai-files](/docs/reference/cli/ai-files) | `AGENTS.md`, `.mcp.json`, and Rayfin skills management. |

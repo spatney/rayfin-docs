@@ -95,7 +95,7 @@ For a scratch project (**Start from scratch**), `rayfin init` writes:
 - `rayfin/tsconfig.json`, the schema compile config, with NodeNext `module` and `moduleResolution`. Since 2.0 it also sets `ESNext.Decorators` in `lib` and `node` in `types`; when the project has a root `tsconfig.json`, it extends it and keeps that file's `lib` and `types` entries. [Changed in 2.0](/docs/reference/changelog#rayfin-20)
 - `@types/node` (`^22.0.0`) in `devDependencies` when `package.json` does not declare it yet. [New in 2.0](/docs/reference/changelog#rayfin-20)
 - `rayfin/package.json` containing `{ "type": "module" }` when the app's package scope is not ESM and the file does not exist yet. [New in 2.0](/docs/reference/changelog#rayfin-20)
-- A Functions package when Functions are enabled, unless the template already supplies one.
+- A Functions package when Functions are enabled, unless the template already supplies one. Since 2.1, init also runs `npm install` inside that package, because the root install does not cover it; if that install fails, init warns ``Run `npm install` in rayfin/functions/ before deploying.`` and continues. [Changed in 2.1](/docs/reference/changelog#rayfin-21)
 - `.gitignore` entries for local Rayfin state.
 - Agent files: `AGENTS.md` one time, `mcpServers.rayfin` in `.mcp.json`, and Rayfin skills under `.agents/skills/`.
 
@@ -135,7 +135,7 @@ Before:
     "build": "vite build"
   },
   "devDependencies": {
-    "@microsoft/rayfin-cli": "^2.0.0"
+    "@microsoft/rayfin-cli": "^2.1.0"
   }
 }
 ```
@@ -152,14 +152,14 @@ packages and declares `@types/node`:
     "dev:frontend": "vite"
   },
   "devDependencies": {
-    "@microsoft/rayfin-cli": "^2.0.0",
+    "@microsoft/rayfin-cli": "^2.1.0",
     "@types/node": "^22.0.0"
   },
   "dependencies": {
-    "@microsoft/rayfin-auth": "^2.0.0",
-    "@microsoft/rayfin-client": "^2.0.0",
-    "@microsoft/rayfin-core": "^2.0.0",
-    "@microsoft/rayfin-data": "^2.0.0"
+    "@microsoft/rayfin-auth": "^2.1.0",
+    "@microsoft/rayfin-client": "^2.1.0",
+    "@microsoft/rayfin-core": "^2.1.0",
+    "@microsoft/rayfin-data": "^2.1.0"
   }
 }
 ```
@@ -205,8 +205,8 @@ then show the generated rayfin/rayfin.yml and confirm it contains
 ```
 
 ```prompt title="Add Rayfin to my existing Vite project"
-Add Rayfin 2.0 to my existing Vite + TypeScript project. Run
-`npm install --save-dev @microsoft/rayfin-cli@^2.0.0`, then
+Add Rayfin 2.1 to my existing Vite + TypeScript project. Run
+`npm install --save-dev @microsoft/rayfin-cli@^2.1.0`, then
 `npx rayfin init . --project-name <name> --services auth,data --yes` from the project
 root. Afterwards confirm that package.json has "dev": "rayfin dev" with my previous dev
 command moved to "dev:frontend", that @types/node is in devDependencies, that

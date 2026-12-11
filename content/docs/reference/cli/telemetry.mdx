@@ -120,6 +120,10 @@ The Rayfin CLI collects anonymous usage telemetry unless you opt out. On first r
 Rayfin CLI telemetry does not collect project names, workspace names, file contents,
 connection strings, secret values, flag values, or command arguments.
 
+`rayfin`, `rayfin --help`, `rayfin help`, and `rayfin --version` never record an event: they
+print root help or the version without starting telemetry.
+[Changed in 2.1](/docs/reference/changelog#rayfin-21)
+
 ### Opt out
 
 ```bash

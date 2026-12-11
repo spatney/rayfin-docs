@@ -13,7 +13,7 @@ appliesTo: "@microsoft/rayfin-storage >= 2.0"
 Install the exact same version as every other `@microsoft/rayfin-*` package, in the package that creates your Rayfin client. The 2.0 `@microsoft/rayfin-client` does not bring Storage in, so add it yourself:
 
 ```bash
-npm install @microsoft/rayfin-storage@2.0.0
+npm install @microsoft/rayfin-storage@2.1.0
 ```
 
 The package depends on `@microsoft/rayfin-core` and `@microsoft/rayfin-lib` at the same version. It has one entry point, `@microsoft/rayfin-storage`; imports of files under `dist/` are not exported. [Changed in 2.0](/docs/reference/changelog#rayfin-20)
@@ -169,10 +169,13 @@ interface StorageObjectRef {
   updatedAt?: string;
   lastAccessedAt?: string | null;
   etag?: string;
+  readonly status?: 'Active' | 'Deleting';
 }
 ```
 
 `path` is the complete relative object path, including the file name, and `name` is its last segment. [Changed in 2.0](/docs/reference/changelog#rayfin-20) `size` is capped at `Number.MAX_SAFE_INTEGER`; `sizeBig` carries the exact size of larger objects. `list()` flattens each item's custom `fields` onto the returned object, so a `team_id` field is read as `item.team_id`.
+
+`status` is the object's read-only lifecycle state. Only `delete()` is allowed on a `Deleting` object; the service rejects upload, overwrite, and download. [New in 2.1](/docs/reference/changelog#rayfin-21)
 
 ## Results
 
@@ -192,7 +195,7 @@ interface StorageDownloadResult {
 }
 
 interface StorageListResult<TObject = StorageObjectRef> {
-  items: TObject[];
+  items: (TObject & Required<Pick<StorageObjectRef, 'status'>>)[];
   continuation?: string;
   correlationId: string;
 }
@@ -207,6 +210,7 @@ interface StorageDeleteResult {
 - `upload()` transfers the bytes directly to OneLake through a temporary signed URL, commits the upload, and waits for the operation to succeed. The service does not return the committed object yet, so `object` is built from the request: `id` is an empty string, and `size` is `0` for a `ReadableStream`.
 - `download()` returns the OneLake response as a stream. `contentType` and `contentDisposition` are the headers OneLake returns; the SDK does not override or synthesize them.
 - `delete()` resolves after the service's delete operation succeeds.
+- Every `list()` item has a `status`, which defaults to `Active` when the service omits it. [Changed in 2.1](/docs/reference/changelog#rayfin-21)
 - Each operation uses one `correlationId` for every request it makes and returns it.
 
 ## Errors

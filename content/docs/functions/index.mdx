@@ -58,14 +58,14 @@ Before `rayfin dev`, `rayfin dev functions apply`, `rayfin functions init`, or `
 
 ```text
   • The installed @microsoft/fabric-user-data-functions@1.36.2 only reads runtime metadata schema '2.0' and compatible minors, but this CLI writes '3.0'. Deploying would make function invocations fail because the worker rejects the runtime metadata.
-    ↳ Upgrade @microsoft/fabric-user-data-functions by running `npm install @microsoft/fabric-user-data-functions@2.0.0` in <functions-path>
+    ↳ Upgrade @microsoft/fabric-user-data-functions by running `npm install @microsoft/fabric-user-data-functions@2.1.0` in <functions-path>
 ```
 
 Run that command in the functions package — `services.functions.path`, `rayfin/functions` by default — then retry:
 
 ```bash
 cd rayfin/functions
-npm install @microsoft/fabric-user-data-functions@2.0.0
+npm install @microsoft/fabric-user-data-functions@2.1.0
 ```
 
 A plain `npm install` keeps the version already pinned in the functions `package.json`, and rerunning `rayfin functions init` without `--force` preserves it, so neither upgrades the worker.

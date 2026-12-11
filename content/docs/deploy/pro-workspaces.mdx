@@ -1,0 +1,245 @@
+---
+title: Pro workspaces
+description: Deploy a Rayfin app to a Fabric Pro workspace without assigning capacity — which apps qualify, rayfin up --type pro, previews, recovery, and JSON output.
+appliesTo: "@microsoft/rayfin-cli >= 2.1"
+tags: [pro, workspace, licensing, capacity, deploy, postgresql]
+---
+
+[New in 2.1](/docs/reference/changelog#rayfin-21) [Experimental](/docs/reference/changelog#feature-status)
+
+Deploy to a Fabric workspace on Pro licensing when the app should not use Fabric capacity.
+`rayfin up --type pro` creates a Pro workspace for the project, or reuses the one it
+recorded, and deploys the app into it without listing, starting, or assigning a capacity.
+Pro accepts a narrower app than a capacity-backed workspace, and the CLI checks the project
+against those limits before it creates anything.
+
+> [!WARNING]
+> Pro workspaces are experimental. The commands need no CLI feature flag, but the target
+> Fabric environment must support Pro workspace licensing and Fabric Apps on Pro. Until it
+> does, the service rejects the request and the CLI stops with `PRO_NOT_AVAILABLE` —
+> possibly after the workspace was already created. Keep `rayfin/.deployments.json`: it
+> holds the workspace and item IDs that every retry reuses.
+
+## Compare Pro with a capacity-backed workspace
+
+| | Capacity-backed workspace | Pro workspace |
+| --- | --- | --- |
+| Fabric capacity | Uses the workspace's capacity, or assigns one on the first deploy. | None. Rayfin never lists, starts, or assigns a capacity. |
+| Data dialect | `mssql` | `postgresql`, set explicitly |
+| Functions | Supported | Not supported, including a dynamic claims provider |
+| Storage | Supported | Not supported |
+| Anonymous data access | Supported with the tenant setting | Not supported |
+| Static hosting | `protected` or `public` | `protected`, or embedded-only |
+| First deploy | `npx rayfin up` | `npx rayfin up --type pro` |
+
+## Check that the app qualifies
+
+A Pro app needs all of the following:
+
+- No user-authored Functions: `services.functions.enabled` and
+  `services.auth.dynamicClaims.enabled` are not `true`.
+- No Storage: `services.storage.enabled` is not `true`.
+- No anonymous grants in the generated data configuration, so no entity uses
+  [`@anonymous()`](/docs/data/permissions).
+- PostgreSQL for data: when `services.data.enabled` is `true`, set
+  `services.data.dialect: postgresql`.
+- Protected static assets (`assetAccess: protected`) or embedded-only hosting
+  (`embedded.only: true`). A new site with no access setting is not treated as protected.
+
+```yaml title="rayfin/rayfin.yml"
+id: team-tracker
+name: Team Tracker
+version: 1.0.0
+services:
+  auth:
+    enabled: true
+    fabric:
+      enabled: true
+    allowedRedirectUris:
+      - http://localhost:5173
+  data:
+    enabled: true
+    dialect: postgresql
+  staticHosting:
+    enabled: true
+    folder: dist
+    assetAccess: protected
+```
+
+The CLI checks the configuration first and stops before the data build if Functions,
+Storage, or public hosting is enabled, or if the dialect is not `postgresql`. Only then does
+it build the schema and check the generated permissions for anonymous grants. A
+compatibility failure lists every restriction it found in `error.details`, in the order
+Functions, Storage, anonymous data, public sites.
+
+`--yes`, `--force`, and `--exclude-services` do not bypass these checks; `--exclude-services`
+skips build and deploy phases, not validation. The CLI does not migrate an existing
+database, change the dialect for you, protect a public app, or enforce database quotas.
+Quotas and final admission belong to the service, which can still reject an app that passed
+every local check.
+
+## Deploy to a new Pro workspace
+
+```bash
+npx rayfin up --type pro
+```
+
+On the first run, the command creates a workspace named `<project-id>-pro`, records the
+server-returned workspace ID in `rayfin/.deployments.json`, and verifies that Fabric reports
+the workspace as Pro. It then deploys the app into it with the normal
+[`rayfin up`](/docs/deploy/rayfin-up) steps and records the app's item ID. `--yes` accepts
+the same confirmations as an ordinary deploy, such as reusing an existing item with the
+project's name; non-interactive runs never prompt.
+
+Later deploys do not need `--type`:
+
+```bash
+npx rayfin up
+```
+
+`rayfin up` recognizes the recorded Pro workspace and verifies its licensing again before it
+builds anything. A recorded Pro target never falls back to capacity assignment.
+
+## Create the workspace first
+
+To create and record the workspace without deploying an app, for example so an
+administrator can review it first:
+
+```bash
+npx rayfin workspace create --type pro
+```
+
+The command validates the app, creates the workspace, records its ID, and verifies its Pro
+licensing. It does not create the app item or deploy data or static content. Run
+`npx rayfin up` afterwards to deploy into that workspace. If the project already records a
+deployment target, `workspace create` fails with `WORKSPACE_ALREADY_EXISTS`. See
+[`rayfin workspace`](/docs/reference/cli/workspace).
+
+Until `rayfin up` deploys an app into the workspace:
+
+- `npx rayfin up list` shows `workspace recorded; run rayfin up to deploy`, and its JSON adds
+  `"state": "workspace-only"`.
+- `npx rayfin up switch` to that workspace clears the previous app's `RAYFIN_PUBLIC_*` values
+  and prints `Workspace selected. No app environment values were emitted; run rayfin up to deploy.`
+- `npm run dev` stops with
+  `The Pro workspace has no app yet. Run rayfin up with workspace licensing enabled before starting dev.`
+
+## Targeting rules
+
+- `--type` accepts only `pro`. There is no automatic license selection: `rayfin up` without
+  `--type` keeps its usual workspace selection for new targets.
+- Workspace options (`--workspace`, `--workspace-id`, `--workspace-uri`) and an active
+  recorded deployment take precedence over creating a workspace.
+- `--type pro` against an existing workspace that is not Pro fails with
+  `WORKSPACE_TYPE_MISMATCH`. The workspace is not renamed, replaced, or assigned capacity.
+- `--capacity-id` with a Pro target fails with `CAPACITY_NOT_ALLOWED_FOR_PRO`.
+- Premium Per User (PPU) workspaces fail with `PPU_WORKSPACE_NOT_SUPPORTED`, and workspaces
+  with unknown licensing are rejected rather than treated as Pro.
+
+## Preview a Pro deploy
+
+```bash
+npx rayfin up --type pro --dry-run --json
+```
+
+A Pro preview never runs a build, imports schema modules, writes files, or changes cloud
+resources. For an existing target it can sign in and make read-only checks. In Rayfin 2.1.0
+a preview cannot verify data permissions without building the schema, so when
+`services.data.enabled` is `true` it stops with `PRO_DATA_PREVIEW_UNVERIFIED` and changes
+nothing; run without `--dry-run` to build and validate. A viable preview returns:
+
+```json
+{
+  "status": "succeeded",
+  "command": "up",
+  "requestedType": "pro",
+  "selectedType": "pro",
+  "selectionSource": "explicit",
+  "dryRun": true,
+  "admissionChecked": false,
+  "plannedOperations": [
+    "Create and verify a Pro workspace without capacity assignment",
+    "Create or reuse the app, then deploy configured services",
+    "Server admission has not been tested"
+  ]
+}
+```
+
+`admissionChecked: false` means the service has not accepted the app yet.
+
+## Read the result
+
+Pro runs accept `--output interactive`, `--output plain`, or `--output json`, with `--json`
+as an alias, before or after the command. JSON mode prints exactly one object, and
+`--verbose` cannot be combined with it.
+
+```json
+{
+  "status": "succeeded",
+  "command": "up",
+  "requestedType": "pro",
+  "selectedType": "pro",
+  "selectionSource": "explicit",
+  "workspace": {
+    "id": "8b17cf64-3c12-46ac-a572-192732c32641",
+    "name": "team-tracker-pro",
+    "workspaceType": "pro",
+    "created": true
+  },
+  "assignment": { "model": "pro" },
+  "resources": [{ "type": "rayfinApp", "id": "7db00cb9-f630-4ecf-8fc9-942e60af5d78" }],
+  "appUrl": "https://<app-host>"
+}
+```
+
+| Field | Meaning |
+| --- | --- |
+| `status` | `succeeded`, `failed`, or `cancelled`. Ordinary non-Pro deploys keep their own `success` and `dry-run` envelopes. |
+| `command` | `up` or `workspace.create`. |
+| `requestedType`, `selectedType`, `selectionSource` | The type you passed (`null` without `--type`), the type Rayfin selected, and why: `explicit`, `existing`, or `default`. `selectedType` is `null` when the run failed before selecting one. |
+| `workspace` | The workspace ID, name, type, and whether this run created it. |
+| `resources`, `appUrl` | The deployed app's item ID and URL. Omitted when unavailable, never invented. |
+| `error` | On failure: `code`, `message`, `recoveryHint`, plus `details` for compatibility failures and `api` for safe service diagnostics such as a request ID. |
+| `warnings`, `notices` | Side effects that already happened, such as a workspace that was created before a later step failed. |
+
+Exit codes are `0` for success or a viable preview, `1` for failure, and `2` for
+cancellation. A failure never includes success-shaped `workspace`, `resources`, or `appUrl`
+fields.
+
+## Recover after a failure
+
+Rerun `npx rayfin up` with the same project and tenant. It reuses and rechecks the saved
+workspace and item IDs instead of provisioning replacements. Never delete the checkpoint in
+`rayfin/.deployments.json`, recreate a resource after an unknown outcome, switch license
+type, or adopt a workspace or app by name.
+
+| Code | What happened | What to do |
+| --- | --- | --- |
+| `PRO_NOT_AVAILABLE` | The environment does not support this Pro operation yet; the service answered `UnsupportedCapacitySKU` or `FeatureNotAvailable`. A workspace may already exist. | Keep the saved IDs and rerun `rayfin up` once Pro is available, or omit `--type` and target a capacity-backed workspace. |
+| `WORKSPACE_RECOVERY_CONFLICT` | Unfinished provisioning conflicts with the active workspace, or several operations are unfinished. | Pass `--workspace-id <id>` for the intended workspace, or reconcile the unfinished operation. |
+| `WORKSPACE_CREATE_OUTCOME_UNKNOWN`, `ITEM_CREATE_OUTCOME_UNKNOWN` | A creation may have succeeded, but no ID was saved. This is not a Pro availability denial. | Reconcile it with the service, using the request ID in `error.api`. Do not retry the creation blindly. |
+| `WORKSPACE_CHECKPOINT_FAILED`, `ITEM_CHECKPOINT_FAILED` | The service returned an ID, but the CLI could not save it. The message includes the ID. | Restore write access to `rayfin/`, record the ID, then rerun. |
+| `WORKSPACE_TYPE_MISMATCH` | The target is not Pro, or a recorded Pro workspace no longer reports Pro licensing. | Omit `--type` or target a matching workspace. Nothing was reassigned. |
+| `CAPACITY_NOT_ALLOWED_FOR_PRO` | `--capacity-id` was passed for a Pro target. | Remove `--capacity-id`. |
+| `POSTGRESQL_REQUIRED_ON_PRO` | Data is enabled without `dialect: postgresql`, or the built payload is not PostgreSQL. | Set `services.data.dialect: postgresql`, or deploy to a capacity-backed workspace. |
+| `FUNCTIONS_NOT_SUPPORTED_ON_PRO`, `STORAGE_NOT_SUPPORTED_ON_PRO`, `ANONYMOUS_DATA_ACCESS_NOT_SUPPORTED_ON_PRO`, `PUBLIC_SITES_NOT_SUPPORTED_ON_PRO` | The app uses something Pro does not support. `error.details` lists every restriction found. | Remove each listed restriction, or deploy to a capacity-backed workspace. |
+| `PRO_DATA_PREVIEW_UNVERIFIED` | A dry run cannot verify data permissions without building the schema. | Run without `--dry-run`. |
+| `WORKSPACE_ALREADY_EXISTS` | `workspace create` ran for a project that already records a deployment target. | Run `npx rayfin up` instead. |
+
+Local operations hold `rayfin/.deployments.json.lock`. If another run holds it, the CLI stops
+with `Another provisioning operation holds rayfin/.deployments.json.lock.` Wait for that run
+to finish. After an interrupted run, confirm the process has stopped, then delete only the
+lock file and keep `rayfin/.deployments.json`. Cancelling with Ctrl+C releases the lock and
+keeps every acknowledged ID. The lock does not make creation exactly-once across machines.
+
+```prompt title="Deploy my Rayfin app to a Pro workspace"
+Deploy my Rayfin project to a Fabric Pro workspace with Rayfin 2.1. First read
+https://rayfin.ai/docs/deploy/pro-workspaces.md. Check rayfin/rayfin.yml and the entities:
+Functions, dynamic claims, and Storage must not be enabled, no entity may use @anonymous(),
+static hosting must set assetAccess: protected or embedded.only: true, and if data is
+enabled it must set services.data.dialect: postgresql. List anything that would have to
+change and ask me before changing it. Then run `npx rayfin up --type pro --json` and report
+the workspace ID, app ID, and app URL. If it fails, show me error.code, error.recoveryHint,
+error.details, and any notices, keep rayfin/.deployments.json untouched, and never retry a
+creation whose outcome is unknown.
+```
