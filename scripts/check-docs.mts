@@ -20,11 +20,25 @@ const ALLOWED_COMPONENTS = new Set(['Tabs', 'Tab', 'Cards', 'Card', 'Steps', 'St
 const MAX_DESCRIPTION = 200;
 
 /**
+ * Pages that document Pro workspaces, which require `services.data.dialect: postgresql`
+ * (experimental since 2.1). PostgreSQL may appear on these pages, or on any line that
+ * names Pro, and nowhere else.
+ */
+const PRO_PAGES = new Set([
+  'content/docs/deploy/pro-workspaces.mdx',
+  'content/docs/reference/cli/workspace.mdx',
+]);
+
+/**
  * Terms that are out of documented scope (see "Product scope" in AGENTS.md).
  * Rayfin documents one way to run — as a managed Fabric app — and one auth method,
  * Fabric SSO. This gate stops local/Docker and password-auth content creeping back in.
  */
-const OUT_OF_SCOPE: { pattern: RegExp; reason: string }[] = [
+const OUT_OF_SCOPE: {
+  pattern: RegExp;
+  reason: string;
+  allow?: (file: string, line: string) => boolean;
+}[] = [
   {
     // `rayfin dev storage apply` targets the Fabric backend since 2.0, so it is in scope.
     pattern: /\brayfin\s+dev\s+(db|status|watch)\b/i,
@@ -38,7 +52,11 @@ const OUT_OF_SCOPE: { pattern: RegExp; reason: string }[] = [
   { pattern: /\bdocker-local-dev\b/i, reason: 'the docker-local-dev feature flag is out of scope' },
   { pattern: /\bazurite\b/i, reason: 'Azurite (local storage emulator) is out of scope' },
   { pattern: /\bmaildev\b/i, reason: 'MailDev (local mail catcher) is out of scope' },
-  { pattern: /\bpostgres(ql)?\b/i, reason: 'Fabric supports mssql only' },
+  {
+    pattern: /\bpostgres(ql)?\b/i,
+    reason: 'capacity-backed Fabric apps support mssql only; PostgreSQL belongs only to Pro workspaces',
+    allow: (file, line) => PRO_PAGES.has(file) || /\bPro\b/.test(line),
+  },
   { pattern: /\bRayfin Local\b/i, reason: 'Rayfin Local is out of scope — Rayfin runs as a Fabric app' },
   { pattern: /\bsendMagicLink\b|\bhandleMagicLinkCallback\b/, reason: 'magic-link auth is out of scope' },
   { pattern: /\bsignUp\b/, reason: 'password sign-up is out of scope — Fabric SSO only' },
@@ -378,8 +396,8 @@ function checkScope(file: string, raw: string) {
   const lines = raw.split('\n');
 
   lines.forEach((line, index) => {
-    for (const { pattern, reason } of OUT_OF_SCOPE) {
-      if (!pattern.test(line)) continue;
+    for (const { pattern, reason, allow } of OUT_OF_SCOPE) {
+      if (!pattern.test(line) || allow?.(file, line)) continue;
       problems.push({
         file,
         line: index + 1,

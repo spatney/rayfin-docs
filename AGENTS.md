@@ -122,11 +122,14 @@ deliberately later:
 
 - The Docker provider: `rayfin dev --provider docker`, its maintenance flags (`--stop`,
   `--down`, `--purge`, `--export-env`) and its subcommands (`rayfin dev db apply`,
-  `rayfin dev status`, `rayfin dev watch`)
+  `rayfin dev db repair`, `rayfin dev status`, `rayfin dev watch`)
 - Docker, Docker Compose, local database containers, Azurite, MailDev
 - The `docker-local-dev` feature flag, or "Rayfin Local" / self-hosted as a backend mode
 - A managed backend (data, auth, storage) running on `localhost`, or its ports
-- PostgreSQL as a dialect — Fabric supports `mssql` only
+- PostgreSQL as a general dialect — capacity-backed Fabric apps support `mssql` only.
+  `services.data.dialect: postgresql` appears only as the data requirement of an
+  experimental Pro workspace (see Feature status), on the Pro pages or on a line that says
+  so. `check:docs` enforces that scope.
 - Email/password auth and magic links. **Microsoft Entra ID is the only supported identity
   provider**: Fabric SSO for browser apps, plus direct Entra token sign-in and the external
   embed host for code that already holds a delegated Entra token.
@@ -135,8 +138,7 @@ deliberately later:
   `@microsoft/rayfin-connector-entra`). Eventhouse is the exception: it is documented for
   projects that already declare one.
 - Commands and flags that ship but stay behind a server or internal switch:
-  `rayfin up db repair` and the schema-drift recovery workflow, `rayfin up
-  --allow-takeover` / `--skip-connector-check`, and `rayfin pack`.
+  `rayfin up --allow-takeover` / `--skip-connector-check`, and `rayfin pack`.
 
 ## Feature status
 
@@ -148,6 +150,8 @@ deliberately later:
 | Dynamic auth claims | GA since 2.0, configured in `rayfin.yml` | Keep a `> [!NOTE]` that the backend must have it enabled for the workspace's region |
 | Raw SQL in functions (`& WithSql`) | Experimental since 2.0 — enabled per tenant by the service | `[Experimental]` tag plus a `> [!WARNING]`; show T-SQL only |
 | Observability (`rayfin telemetry`) | Experimental since 2.0 — needs Fabric service-side enablement | `[Experimental]` tag plus a `> [!WARNING]`, including the data-loss note for disabling |
+| Pro workspaces (`rayfin workspace create --type pro`, `rayfin up --type pro`) | Experimental since 2.1 — no CLI feature flag, but the Fabric environment must enable Fabric Apps on Pro | `[Experimental]` tag plus a `> [!WARNING]`. A Pro app has no user Functions (including a dynamic claims provider), no Storage, no anonymous grants, and no public static hosting, and its data uses `dialect: postgresql` — mention PostgreSQL only as that Pro requirement. Never suggest recreating a workspace or app after an unknown creation outcome |
+| Schema repair (`rayfin up db repair`) | Experimental — shipped hidden in 2.0, listed in help since 2.1; each app needs the service's schema-recovery switch on | `[New in 2.0]` and `[Experimental]` tags plus a `> [!WARNING]`. Repair edits entity source and Rayfin's recorded schema, never the database. Document `rayfin up db repair` only; `rayfin dev db repair` targets the Docker provider |
 | Function connections | Application identity only since 1.36 (`services.functions.auth.type: application` is required) | Deployed Functions reach external resources as the app identity — never describe them as acting as the signed-in user. Rayfin data access from a function stays caller-scoped |
 
 ## Naming
@@ -166,7 +170,7 @@ deliberately later:
 
 Content is grounded in shipped code, not invented. Source material:
 
-- `vendor/rayfin-guide-2.0.0/` — the upstream guide snapshot.
+- `vendor/rayfin-guide-2.1.0/` — the upstream guide snapshot.
 - `vendor/sdk-docs/` — per-package docs shipped in each package's `assets/docs`.
 - `vendor/SKILL.md` and `vendor/cli-assets/agent-files/skills/` — the agent skills
   installed by `rayfin init ai-files`.
@@ -174,10 +178,13 @@ Content is grounded in shipped code, not invented. Source material:
   and `rayfin <command> --help` from the pinned CLI version.
 
 The Rayfin source monorepo is useful for depth, but its `main` branch runs ahead of what
-is published. Read it at the release tag (`git show npm/v2.0.0:<path>`), never from a
+is published. Read it at the release tag (`git show npm/v2.1.0:<path>`), never from a
 working tree. If a behaviour cannot be verified from those sources or from the installed
 packages, do not document it. Leave it out rather than guessing. Behaviour behind an
-internal rollout flag (for example `cli-minor-fixes`) is not shipped behaviour.
+internal rollout flag (for example `cli-minor-fixes`) is not shipped behaviour. The
+upstream guide can run ahead of its own release: the 2.1.0 guide describes
+`ConnectorInvokeJsonEnvelope` types that the published 2.1.0 CLI does not export, so check
+the package's `.d.ts` before documenting an import.
 
 Code samples target the pinned release. Since 2.0, construct clients with
 `RayfinClient.create({ auth, services })` — `browserSession()` from
