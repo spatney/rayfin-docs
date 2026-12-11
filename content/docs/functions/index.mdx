@@ -40,10 +40,9 @@ The command creates the functions package, enables the service in `rayfin/rayfin
 services:
   functions:
     enabled: true
-    path: rayfin/functions
+    buildCommand: npm run build
     auth:
       type: application
-    buildCommand: npm run build
 ```
 
 `auth.type: application` is required when Functions are enabled. New 1.36 scaffolds write it automatically; existing apps must add it explicitly and run a full `npx rayfin up` to apply the remote setting. Standalone commands such as `npx rayfin up functions deploy` upload code but do not migrate the remote auth mode.

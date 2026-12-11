@@ -29,6 +29,8 @@ npm install @microsoft/rayfin-telemetry@2.1.0 @microsoft/opentelemetry-browser@0
 
 The peers are not bundled, so the versions in your app stay visible. Use a browser bundler, and initialize only in browser code, never during server rendering. The distribution supports current Chrome, Edge, Firefox, Opera, and Safari.
 
+In a single-package project that also installs `@microsoft/rayfin-cli`, such as the `todoapp` template, npm stops this install with `ERESOLVE`, because the CLI's own dependencies already put a newer `@opentelemetry/resources` at the top of `node_modules`. Run the same command with `--legacy-peer-deps`; see [Install the browser SDK](/docs/observability#install-the-browser-sdk).
+
 ## Entry points
 
 | Import | Exports |

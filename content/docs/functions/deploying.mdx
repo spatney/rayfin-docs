@@ -19,10 +19,9 @@ Enabled Functions require application authentication:
 services:
   functions:
     enabled: true
-    path: rayfin/functions
+    buildCommand: npm run build
     auth:
       type: application
-    buildCommand: npm run build
 ```
 
 New 1.36 scaffolds write this block. Existing apps must add `auth.type: application` explicitly.

@@ -1,0 +1,431 @@
+---
+title: Share todos with a team
+description: Mint a teamId claim with a udf.authClaims function and filter the todo app's rows on it, so teammates share one list and every user still reaches their own todos.
+appliesTo: "@microsoft/rayfin-cli >= 2.0"
+---
+
+[New in 2.0](/docs/reference/changelog#rayfin-20)
+
+This recipe turns the per-user list from [Build a todo app](/docs/recipes/todo-app) into a
+list each team shares. A [dynamic auth claim](/docs/auth/dynamic-claims) puts the signed-in
+user's team in their access token, and the `Todo` entity's policies compare it to a
+`team_id` stored on every row. Teammates see, complete, and delete each other's todos, and
+every user keeps access to the todos they created; no one else can reach them.
+
+> [!NOTE]
+> Dynamic auth claims are generally available, but the Rayfin backend must have them enabled
+> for your workspace's region. Until it does, sign-in and refresh mint only the base claims
+> (`sub`, `email`, `role`) and never call your function, so the session has no `teamId` and
+> the app below refuses to create todos. The claims function is a Rayfin Function, and
+> Functions are not available in every Fabric region or tenant.
+
+## What you'll build
+
+- A `udf.authClaims` function that looks up each user's team and refuses sign-in to anyone
+  without one.
+- A typed `teamId` claim, generated from that function's return type.
+- `Todo` policies that share rows within a team and keep each user's own rows reachable.
+- A `createTodo` that stamps every new todo with its creator's team.
+
+```prompt title="Share my Rayfin todo app's todos with a team"
+In my Rayfin 2.1 todo app created from the todoapp template, share todos within a team using dynamic auth claims.
+
+1. Run `npx rayfin functions init`, then add services.auth.dynamicClaims.enabled: true to rayfin/rayfin.yml. Keep services.functions.enabled: true with services.functions.auth.type: application. Do not use RAYFIN_FEATURE_FLAGS.
+2. In rayfin/functions/src/function_app.ts, keep the scaffolded helloWorld function and add exactly one inline udf.authClaims(async (ctx: AuthClaimsContext): Promise<{ teamId: string }> => { ... }) provider, importing AuthClaimsContext from @microsoft/fabric-user-data-functions. Look the team up in a roster keyed by ctx.auth.email.trim().toLowerCase(), and call ctx.denySignIn(reason) for anyone not in it. Never fall back to a default team, and never log the email.
+3. Run `npx rayfin functions init` again to generate rayfin/auth/claims.generated.d.ts. Add "rayfin/auth/*.d.ts" to the include array of the root tsconfig.json so the frontend sees the claim type. Do not edit generated files.
+4. In rayfin/data/Todo.ts, add @text({ max: 64, optional: true }) team_id?: string. Replace the single '*' policy with three rules: read and delete when claims.teamId.eq(item.team_id).or(claims.sub.eq(item.user_id)); update with the same policy and exclude: ['team_id', 'user_id']; create when claims.teamId.eq(item.team_id).and(claims.sub.eq(item.user_id)).
+5. In src/services/todos.ts, read teamId from await client.auth.getClaims() in createTodo, throw if it is missing, and send it as team_id. Leave the in-memory branches unchanged.
+6. Run `npm run build` and `npm test`, then `npx rayfin up --dry-run`, `npx rayfin up`, and `npx rayfin up status`. Tell me how to test with two teammates and with an account outside the roster.
+```
+
+## 1. Add Functions to the project
+
+Rayfin runs the claims function as a Rayfin Function, so the project needs a Functions
+package:
+
+```bash
+npx rayfin functions init
+```
+
+The command scaffolds the package in `rayfin/functions/`, enables `services.functions` with
+`auth.type: application` in `rayfin.yml`, installs its dependencies, builds it, and generates
+`rayfin/functions/src/types.ts`. Its sample `src/function_app.ts` declares one `helloWorld`
+function. See [`rayfin functions init`](/docs/reference/cli/functions#rayfin-functions-init).
+
+## 2. Enable dynamic claims
+
+Add `dynamicClaims` under `services.auth`. It is the only switch: declaring it turns on claim
+code generation, and `enabled` is the setting the backend reads at every sign-in.
+
+```yaml title="rayfin/rayfin.yml"
+id: todo-app
+name: todo-app
+version: 1.0.0
+services:
+  auth:
+    enabled: true
+    fabric:
+      enabled: true
+    dynamicClaims:
+      enabled: true
+    allowedRedirectUris:
+      - http://localhost:5173
+  data:
+    enabled: true
+    dialect: mssql
+  staticHosting:
+    enabled: true
+    folder: dist
+    buildCommand: npm run build:fabric
+    indexDocument: index.html
+    assetAccess: protected
+  functions:
+    enabled: true
+    buildCommand: npm run build
+    auth:
+      type: application
+```
+
+## 3. Write the claims function
+
+Rayfin calls this function every time it mints an access token for a user — at sign-in and
+at refresh — and adds what it returns to the token. This version keeps the roster in code:
+
+```typescript title="rayfin/functions/src/function_app.ts"
+import {
+  UserDataFunctions,
+  type AuthClaimsContext,
+} from '@microsoft/fabric-user-data-functions';
+
+const udf = new UserDataFunctions();
+
+/**
+ * A simple greeting function.
+ *
+ * The input/output types for this function are autogenerated in ./types.ts so that
+ * RayfinClient can invoke it with full type-safety from your frontend app.
+ */
+udf.func('helloWorld', (firstName: string, lastName: string): string => {
+  console.log(`helloWorld invoked for ${firstName} ${lastName}`);
+  return `Hello ${firstName} ${lastName}!`;
+}, []);
+
+// Team roster, keyed by lowercase email address. A change takes effect after
+// a Functions deploy, at each member's next sign-in or session refresh.
+const TEAM_BY_EMAIL: Record<string, string> = {
+  'avery@contoso.com': 'design',
+  'blake@contoso.com': 'design',
+  'casey@contoso.com': 'platform',
+};
+
+udf.authClaims(
+  async (ctx: AuthClaimsContext): Promise<{ teamId: string }> => {
+    const teamId = TEAM_BY_EMAIL[ctx.auth.email.trim().toLowerCase()];
+    if (!teamId) {
+      ctx.denySignIn(
+        'You are not on a team in this app yet. Ask the app owner to add you.',
+      );
+    }
+    return { teamId };
+  },
+);
+```
+
+- **Identity.** `ctx.auth.email` and `ctx.auth.userId` are verified by the host. Look users up
+  by them only, never by a team or identity the browser sends, and never log them.
+- **Denial.** `ctx.denySignIn(reason)` refuses the sign-in on purpose: the backend mints no
+  token, and the sign-in page shows the reason, so keep secrets and other users' data out of
+  it. Throw an ordinary error for a failed lookup instead, and never fall back to a default
+  team. See [Deny a sign-in](/docs/auth/dynamic-claims#deny-a-sign-in).
+- **Return type.** Declare it explicitly: a closed object of at most eight required `string`,
+  `number`, or `boolean` properties, passed inline to `udf.authClaims`, with no reserved
+  names such as `sub`, `email`, or `role`. See
+  [Claim rules](/docs/auth/dynamic-claims#claim-rules).
+- **`helloWorld`.** Keep the scaffolded function. With no `udf.func` at all, the generated
+  `src/types.ts` declares an empty `AppFunctionsSchema`, and the template's `npm run lint`
+  rejects the empty type.
+
+To keep the roster outside the code, look teams up in your own directory service with an API
+key from `ctx.getSecret()`, as in
+[Write the claims function](/docs/auth/dynamic-claims#write-the-claims-function), and keep
+the same return type. The claims function runs before any Rayfin token exists, so it has no
+data client.
+
+## 4. Generate the claim types
+
+Run the Functions tooling again to check the function and generate the claim files:
+
+```bash
+npx rayfin functions init
+```
+
+It writes `rayfin/auth/claims.contract.json`, which deploys send to the backend, a copy in
+`rayfin/functions/`, and a declaration that merges `teamId` into the claims type. Do not edit
+these files:
+
+```typescript title="rayfin/auth/claims.generated.d.ts"
+import '@microsoft/rayfin-core/experimental/index';
+
+declare module '@microsoft/rayfin-core/experimental/index' {
+  interface RayfinCustomClaims {
+    teamId: string;
+  }
+}
+```
+
+The `rayfin/` project compiles every file under it, so entity policies see `claims.teamId`
+right away. The frontend compiles only `src/`; add the generated declaration to the root
+`tsconfig.json` so `client.auth.getClaims()` returns a typed `teamId`:
+
+```json title="tsconfig.json"
+{
+  "compilerOptions": {
+    "target": "ES2022",
+    "lib": ["ES2022", "DOM", "DOM.Iterable", "ESNext.Decorators"],
+    "jsx": "react-jsx",
+    "useDefineForClassFields": true,
+    "module": "ESNext",
+    "moduleResolution": "bundler",
+    "moduleDetection": "force",
+    "isolatedModules": true,
+    "allowImportingTsExtensions": true,
+    "paths": {
+      "@/*": ["./src/*"]
+    },
+    "noEmit": true,
+    "strictNullChecks": true,
+    "noUnusedLocals": true,
+    "noUnusedParameters": true,
+    "noFallthroughCasesInSwitch": true,
+    "skipLibCheck": true,
+    "types": ["vite/client"]
+  },
+  "include": ["src", "rayfin/auth/*.d.ts"],
+  "references": [{ "path": "./rayfin" }]
+}
+```
+
+Without it, `npm run build` fails with `Property 'teamId' does not exist on type
+'ClientClaims'`.
+
+## 5. Share rows by team
+
+Give `Todo` a `team_id` field and one permission rule per kind of access:
+
+```typescript title="rayfin/data/Todo.ts"
+import {
+  entity,
+  role,
+  text,
+  boolean,
+  date,
+  uuid,
+} from '@microsoft/rayfin-core';
+
+@entity()
+@role('authenticated', ['read', 'delete'], {
+  policy: (claims, item) =>
+    claims.teamId.eq(item.team_id).or(claims.sub.eq(item.user_id)),
+})
+@role('authenticated', 'update', {
+  policy: (claims, item) =>
+    claims.teamId.eq(item.team_id).or(claims.sub.eq(item.user_id)),
+  exclude: ['team_id', 'user_id'],
+})
+@role('authenticated', 'create', {
+  policy: (claims, item) =>
+    claims.teamId.eq(item.team_id).and(claims.sub.eq(item.user_id)),
+})
+export class Todo {
+  @uuid() id!: string;
+  @text({ min: 1, max: 100 }) title!: string;
+  @boolean() isCompleted!: boolean;
+  @date() createdAt!: Date;
+  @text({ max: 128 }) user_id!: string;
+  @text({ max: 64, optional: true }) team_id?: string;
+}
+```
+
+| Action | Allowed when |
+| --- | --- |
+| `read`, `delete` | The row's `team_id` is the caller's `teamId`, or the caller created the row. |
+| `update` | The same rows. `team_id` and `user_id` are excluded, so no one can move a todo to another team or take it over. |
+| `create` | The new row carries the caller's own `teamId` as `team_id` and `sub` as `user_id`. |
+
+`team_id` is optional. Todos created before this change have no team, so no `teamId`
+matches them, and the `sub` comparison keeps each one visible to the user who created it.
+Rayfin compiles these rules into the Data API Builder configuration; for example, the read
+rule becomes `(@claims.teamId eq @item.team_id) or (@claims.sub eq @item.user_id)`. See
+[Action-specific permissions](/docs/data/permissions#action-specific-permissions) and
+[Field-level permissions](/docs/data/permissions#field-level-permissions).
+
+## 6. Stamp the team on new todos
+
+`createTodo` reads the caller's team from their claims and sends it as `team_id`; the create
+rule rejects any other value. Only `createTodo` changes:
+
+```typescript title="src/services/todos.ts"
+import { getRayfinClient, isLocalBackend } from './rayfinClient';
+
+export interface TodoItem {
+  id: string;
+  title: string;
+  isCompleted: boolean;
+  createdAt: Date;
+}
+
+// Local-dev fallback: when no Fabric backend is configured, keep todos in
+// memory so the sample is fully functional without a database.
+let inMemoryTodos: TodoItem[] = [];
+
+export async function getTodos(): Promise<TodoItem[]> {
+  if (isLocalBackend()) {
+    return [...inMemoryTodos].sort(
+      (a, b) => b.createdAt.getTime() - a.createdAt.getTime()
+    );
+  }
+
+  const client = getRayfinClient();
+  const results = await client.data.Todo.select([
+    'id',
+    'title',
+    'isCompleted',
+    'createdAt',
+  ])
+    .orderBy({ createdAt: 'desc' })
+    .execute();
+  return results as TodoItem[];
+}
+
+export async function createTodo(title: string): Promise<TodoItem> {
+  if (isLocalBackend()) {
+    const todo: TodoItem = {
+      id: crypto.randomUUID(),
+      title,
+      isCompleted: false,
+      createdAt: new Date(),
+    };
+    inMemoryTodos.push(todo);
+    return todo;
+  }
+
+  const client = getRayfinClient();
+  const session = client.auth.getSession();
+  if (!session.isAuthenticated || !session.user) {
+    throw new Error('Cannot create todo: user is not authenticated.');
+  }
+  // The claim comes from the validated access token. The create policy
+  // rejects any team_id other than the caller's own teamId claim.
+  const { teamId } = await client.auth.getClaims();
+  if (!teamId) {
+    throw new Error('Cannot create todo: the session has no team claim.');
+  }
+  const todo = await client.data.Todo.create({
+    title,
+    isCompleted: false,
+    createdAt: new Date(),
+    user_id: session.user.id,
+    team_id: teamId,
+  });
+  return todo as TodoItem;
+}
+
+export async function updateTodo(
+  id: string,
+  updates: Partial<Pick<TodoItem, 'title' | 'isCompleted'>>
+): Promise<void> {
+  if (isLocalBackend()) {
+    const todo = inMemoryTodos.find((t) => t.id === id);
+    if (!todo) throw new Error('Todo not found');
+    Object.assign(todo, updates);
+    return;
+  }
+
+  const client = getRayfinClient();
+  await client.data.Todo.update({ id }, updates);
+}
+
+export async function deleteTodo(id: string): Promise<void> {
+  if (isLocalBackend()) {
+    inMemoryTodos = inMemoryTodos.filter((t) => t.id !== id);
+    return;
+  }
+
+  const client = getRayfinClient();
+  await client.data.Todo.delete({ id });
+}
+```
+
+`client.auth.getClaims()` validates the current access token and returns its claims without
+exposing it. Tokens carry every app-defined claim as a string, so `teamId` arrives as one.
+The claim is a convenience here, not the security boundary: the server enforces the
+policies from step 5 whatever the browser sends.
+
+## 7. Build and deploy
+
+```bash
+npm run build
+npm test
+npx rayfin up --dry-run
+npx rayfin up
+npx rayfin up status
+```
+
+`rayfin up` applies the schema change that adds the `team_id` column. Because dynamic claims
+are enabled, it also regenerates the claim contract, deploys Functions, and sends the
+contract to the backend once the new code is live; the backend validates every sign-in
+against it. See
+[Deploy the claims function](/docs/auth/dynamic-claims#deploy-the-claims-function).
+
+`npm run dev` runs Functions locally, but sign-in keeps calling the deployed claims function.
+Deploy with `npx rayfin up` before you test a change to it. Sessions that started before the
+deploy have no `teamId` until their token is minted again: sign out and sign in.
+
+## Verify
+
+Test against the deployed app, with accounts from your roster:
+
+1. Sign in as two users on the same team, in two browser profiles. A todo that one adds
+   appears for the other after a reload, and either one can complete or delete it.
+2. Sign in as a user on another team. That user sees none of the first team's todos.
+3. Sign in with an account that is not in the roster. Sign-in fails, and the sign-in page
+   shows the reason passed to `ctx.denySignIn()`.
+4. Sign in as a user who had todos before this change. Those todos still appear for that
+   user, and not for their teammates.
+
+The first sign-in after a deploy can take longer than the 10-second budget while the
+function app starts, and fail with `AUTH_CLAIMS_UNAVAILABLE`; a retry succeeds once it is
+warm. See [Handle sign-in errors](/docs/auth/dynamic-claims#handle-sign-in-errors) for every
+error code.
+
+## Change the roster
+
+Edit `TEAM_BY_EMAIL`, then deploy the Functions code:
+
+```bash
+npx rayfin up functions deploy
+```
+
+The return type is unchanged, so the stored claim contract stays the same. A changed team
+applies the next time Rayfin mints a token for that user, at sign-in or session refresh;
+see [Pick up changed claims](/docs/auth/dynamic-claims#pick-up-changed-claims).
+
+A user who moves to another team keeps access to the todos they created, through the `sub`
+comparison in the read, update, and delete rules, and those todos stay in their former
+team's list.
+
+> [!WARNING]
+> Sign-in fails closed. If the claims function throws or cannot be reached, no one can sign
+> in. To stop calling it without redeploying Functions, set
+> `services.auth.dynamicClaims.enabled: false` and run
+> `npx rayfin up --exclude-services functions`. New tokens then carry only the base claims,
+> so `createTodo` refuses to create todos until you turn dynamic claims back on. See
+> [Turn dynamic claims off](/docs/auth/dynamic-claims#turn-dynamic-claims-off).
+
+## Next steps
+
+- [Dynamic auth claims](/docs/auth/dynamic-claims) — the full provider contract, reading
+  claims in functions, and entitlements from an external system.
+- [Permissions](/docs/data/permissions) — every policy operator and permission option.
+- [Attach files to todos](/docs/recipes/todo-attachments) — add Rayfin Storage to the same
+  app.

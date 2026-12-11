@@ -11,7 +11,8 @@ Microsoft Entra ID does not provide — the customer account they belong to, the
 a support role. You write one `udf.authClaims` function. Rayfin calls it every time it mints
 an access token for a user, at sign-in and at refresh, and adds the values it returns to the
 token. [Entity policies](/docs/data/permissions) then compare `claims.<name>` to fields on
-each row.
+each row. [Share todos with a team](/docs/recipes/team-todos) walks through the whole flow in
+the todo app.
 
 > [!NOTE]
 > Dynamic auth claims are generally available, but the Rayfin backend must have them enabled
@@ -281,6 +282,13 @@ token cannot be validated, or `CLAIMS_DECODE_FAILED` when it cannot be decoded. 
 types — `ClientClaims`, `AllClaims`, `RayfinBaseClaims`, and `RayfinCustomClaims` — are
 exported from `@microsoft/rayfin-core`.
 
+The frontend sees your claim names only when its TypeScript program includes the generated
+`claims.generated.d.ts`. In a single-package project such as the `todoapp` template, add
+`"rayfin/auth/*.d.ts"` to the `include` array of the root `tsconfig.json`; without it,
+`claims.canExport` fails to compile with `Property 'canExport' does not exist on type
+'ClientClaims'`. The Universal App template's frontend `tsconfig.json` already includes
+`../auth/*.d.ts`.
+
 ## Handle sign-in errors
 
 When the function denies a user or fails, `ensureSignedInWithFabric()`,
@@ -421,6 +429,6 @@ In my Rayfin 2.0 project, add dynamic auth claims so entity policies can filter 
 2. In rayfin/functions/src/function_app.ts, register exactly one inline udf.authClaims(async (ctx: AuthClaimsContext): Promise<{ accountId: string; region: string }> => { ... }) function, importing AuthClaimsContext from @microsoft/fabric-user-data-functions. Look the user up by ctx.auth.userId in our entitlements API, reading its key with ctx.getSecret('ENTITLEMENTS_API_KEY'). Call ctx.denySignIn(reason) when the user has no entitlement, throw on any other lookup failure, and never return default claims. Keep the return type a closed object of at most 8 required string, number, or boolean properties, and avoid reserved names such as sub, email, role, and names starting with dc_, rfn_, or xms_.
 3. Run npx rayfin functions init to generate rayfin/auth/claims.generated.d.ts and rayfin/auth/claims.contract.json. Do not edit those files.
 4. Add @authenticated read policies that compare claims.accountId and claims.region to the account_id and region fields of the affected entities in rayfin/data.
-5. In the frontend, catch every sign-in error and show error.message, including the SIGN_IN_DENIED and AUTH_CLAIMS_* codes. Use client.auth.getClaims() only for UI hints; its app-defined claim values are strings.
+5. In the frontend, catch every sign-in error and show error.message, including the SIGN_IN_DENIED and AUTH_CLAIMS_* codes. Use client.auth.getClaims() only for UI hints; its app-defined claim values are strings. If the frontend's tsconfig does not already include the generated declaration, add "rayfin/auth/*.d.ts" to its include array so the claim names type-check.
 6. Run npx rayfin up --dry-run, then npx rayfin up and npx rayfin up status, and tell me how to test a cross-account denial.
 ```

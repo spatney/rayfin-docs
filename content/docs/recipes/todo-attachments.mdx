@@ -1,0 +1,697 @@
+---
+title: Attach files to todos
+description: Add Rayfin Storage to the todo app so each signed-in user can attach, download, and remove files on their own todos, with access limited to the uploader.
+appliesTo: "@microsoft/rayfin-storage >= 2.1"
+---
+
+This recipe adds file attachments to the app from [Build a todo app](/docs/recipes/todo-app):
+every todo gets a **Files** panel where its owner can attach a file, download it, and remove
+it. The files live in [Rayfin Storage](/docs/storage), in an `Attachment` folder whose policy
+limits each user to the files they uploaded — the same rule the `Todo` entity applies to rows.
+
+Storage is remote-only. The folder lives in the deployed Fabric backend; there is no local
+Storage service. During development, `rayfin dev` applies the folder declaration to the
+Fabric backend it uses, so the frontend on `localhost` reads and writes the same remote files.
+
+## What you'll build
+
+- An owner-scoped `Attachment` Storage folder, created by `rayfin storage init`.
+- Storage registered on the app's existing Rayfin client, next to data and functions.
+- A service module that stores each file at `<todo id>/<file name>` and lists, uploads,
+  downloads, and deletes it.
+- A **Files** panel on every todo row that marks files the service is deleting.
+- Todo deletion that removes the todo's files first.
+
+```prompt title="Add file attachments to my Rayfin todo app"
+In my Rayfin 2.1 todo app created from the todoapp template, let each signed-in user attach files to their own todos with Rayfin Storage.
+
+1. Run `npx rayfin storage init`. Keep the generated owner-scoped folder in rayfin/storage/Attachment.ts — @blob({ maxSize: mb(10) }) with @role('authenticated', '*', { policy: (claims, item) => claims.sub.eq(item.owner_id) }) — and do not rename the class, because the class name is the folder name.
+2. In src/services/rayfinClient.ts, add storage: storageService<AppStorageSchema>() from @microsoft/rayfin-storage to the services passed to RayfinClient.create, importing AppStorageSchema with `import type` from rayfin/storage/client-schema. Do not create a second client. Register Storage the same way on the client that src/__tests__/todos.test.ts creates, so `npm run build` still type-checks.
+3. Create src/services/attachments.ts. Store each file at `${todoId}/${file.name}` in client.storage.Attachment. List a todo's files with list(todoId, { limit, continuation }) until there is no continuation, mapping item.status === 'Deleting' to a deleting flag. Upload, download (save the stream as a Blob through a temporary object URL), and delete by path. Turn StorageError codes into messages with isStorageError: Conflict, TooLarge, InvalidName, NotFound, PermissionDenied, and Unauthenticated.
+4. In src/services/todos.ts, delete a todo's files before its row, in the remote branch only.
+5. Add src/components/TodoAttachments.tsx, which loads a todo's files when opened, offers upload, download, and remove, and shows a deleting file without a download action. Render it under the title in the TodoRow component in src/pages/HomePage.tsx.
+6. Run `npm run build` and `npm test`. Restart `npm run dev` so rayfin dev applies the Storage folder, then deploy with `npx rayfin up` and report the hosting URL from `npx rayfin up status`.
+```
+
+## 1. Add Storage to the project
+
+From the project root, run Storage initialization: [New in 2.0](/docs/reference/changelog#rayfin-20)
+
+```bash
+npx rayfin storage init
+```
+
+In the `todoapp` template the command creates the files below, enables `services.storage`,
+adds `@microsoft/rayfin-storage` to `package.json` with a `build:storage` script that runs
+before `build` and `build:fabric`, and installs it. It changes local files only. It ends
+with two `Manual integration required:` lines: registering Storage on the client, which is
+step 2, and keeping the browser-safe folder map in sync, which the generated
+`client-schema.ts` already is. The first line names `createStorageClient`, the lower-level
+API; a client built with `RayfinClient.create` registers `storageService()` instead.
+
+The starter folder gives each signed-in user access to their own files only:
+
+```typescript title="rayfin/storage/Attachment.ts"
+import { blob, mb, role, StorageObject } from '@microsoft/rayfin-core';
+
+@blob({ maxSize: mb(10) })
+@role('authenticated', '*', {
+  policy: (claims, item) => claims.sub.eq(item.owner_id),
+})
+export class Attachment extends StorageObject {}
+```
+
+`owner_id` is a server-managed field holding the uploader's `sub` claim — the same value the
+app stores in each todo's `user_id`. `maxSize: mb(10)` rejects larger files with a `TooLarge`
+error. Uploads keep the default `onConflict: 'error'`, so a second file with the same path
+fails with `Conflict` instead of replacing the first.
+
+The runtime schema registers the folder for deploys, and a separate type map gives the
+client a typed `client.storage.Attachment` without importing decorated classes into browser
+code:
+
+```typescript title="rayfin/storage/schema.ts"
+import { Attachment } from './Attachment.js';
+
+export const schema = [Attachment];
+```
+
+```typescript title="rayfin/storage/client-schema.ts"
+export type AppStorageSchema = {
+  Attachment: object;
+};
+```
+
+`rayfin.yml` now enables Storage. Storage requires the Data service, which the todo app
+already uses:
+
+```yaml title="rayfin/rayfin.yml"
+id: todo-app
+name: todo-app
+version: 1.0.0
+services:
+  auth:
+    enabled: true
+    fabric:
+      enabled: true
+    allowedRedirectUris:
+      - http://localhost:5173
+  data:
+    enabled: true
+    dialect: mssql
+  staticHosting:
+    enabled: true
+    folder: dist
+    buildCommand: npm run build:fabric
+    indexDocument: index.html
+    assetAccess: protected
+  storage:
+    enabled: true
+```
+
+> [!WARNING]
+> Keep the `Attachment` class name. Without an explicit `@blob({ name })`, the class name is
+> the folder name, and the next apply treats a renamed folder as removed. Removing a folder
+> deletes every file in it permanently. See [Remove a folder](/docs/storage#remove-a-folder).
+
+## 2. Register Storage on the client
+
+Add `storageService()` to the services the client already composes. Storage then shares the
+client's signed-in session. Only the imports and `createClient` change:
+
+```typescript title="src/services/rayfinClient.ts"
+import { browserSession } from '@microsoft/rayfin-auth';
+import {
+  RayfinClient,
+  resolveRayfinConfig,
+  type RayfinRuntimeConfig,
+} from '@microsoft/rayfin-client';
+import { dataService } from '@microsoft/rayfin-data';
+import { functionsService } from '@microsoft/rayfin-functions';
+import { storageService } from '@microsoft/rayfin-storage';
+
+import type { TodoAppSchema } from '../../rayfin/data/schema';
+import type { AppStorageSchema } from '../../rayfin/storage/client-schema';
+
+export interface RayfinClientConfig {
+  baseUrl: string;
+  publishableKey: string;
+  /** True when the API URL points at localhost. Exposed via {@link isLocalBackend}. */
+  localDev: boolean;
+  /** Absolute same-origin URL for local Functions calls when the Vite adapter is active. */
+  functionsBaseUrl?: string;
+  /** Fabric coordinates fallback for local dev, where no runtime config is emitted. */
+  runtimeConfig?: RayfinRuntimeConfig;
+}
+
+function createClient(config: {
+  baseUrl: string;
+  publishableKey: string;
+  functionsBaseUrl?: string;
+  runtimeConfig?: RayfinRuntimeConfig;
+}) {
+  return RayfinClient.create({
+    ...config,
+    auth: browserSession({ storage: true }),
+    services: {
+      data: dataService<TodoAppSchema>(),
+      functions: functionsService(),
+      storage: storageService<AppStorageSchema>(),
+    },
+  });
+}
+
+export type AppClient = ReturnType<typeof createClient>;
+let client: AppClient | null = null;
+let localDev = false;
+
+export async function initRayfinClient(
+  config: RayfinClientConfig
+): Promise<AppClient> {
+  if (client) {
+    throw new Error('Rayfin client is already initialized.');
+  }
+  const resolved = await resolveRayfinConfig({
+    apiUrl: config.baseUrl,
+    publishableKey: config.publishableKey,
+    ...config.runtimeConfig,
+  });
+  client = createClient({
+    // resolved.baseUrl/publishableKey are always set: config.baseUrl/publishableKey
+    // are non-optional defaults, so the resolve step can only overlay on top of them.
+    baseUrl: resolved.baseUrl!,
+    publishableKey: resolved.publishableKey!,
+    functionsBaseUrl: config.functionsBaseUrl,
+    runtimeConfig: resolved.runtimeConfig,
+  });
+  localDev = config.localDev;
+  return client;
+}
+
+export function getRayfinClient(): AppClient {
+  if (!client) {
+    throw new Error(
+      'Rayfin client not initialized. Call bootstrapAuth() first.'
+    );
+  }
+  return client;
+}
+
+/** True when the app was bootstrapped against a localhost backend. */
+export function isLocalBackend(): boolean {
+  return localDev;
+}
+```
+
+The `storage: true` option of `browserSession()` keeps the sign-in session in browser
+storage; it is unrelated to Rayfin Storage.
+
+The template's `src/__tests__/todos.test.ts` builds its own client and assigns it to the
+`AppClient` type, and `npm run build` type-checks the tests. Register Storage on that client
+too, or the build fails with `Property 'storage' is missing`. Add the two imports next to the
+existing ones, and the `storage` entry to the `services` the test's `beforeEach` passes to
+`RayfinClient.create`:
+
+```typescript title="src/__tests__/todos.test.ts"
+import { storageService } from '@microsoft/rayfin-storage';
+import type { AppStorageSchema } from '../../rayfin/storage/client-schema';
+
+client = RayfinClient.create({
+  baseUrl: 'https://example.test',
+  publishableKey: 'test-key',
+  auth: browserSession({
+    storage: false,
+    autoRefreshToken: false,
+    multiTabSync: false,
+  }),
+  services: {
+    data: dataService<TodoAppSchema>(),
+    functions: functionsService(),
+    storage: storageService<AppStorageSchema>(),
+  },
+});
+```
+
+## 3. Write the attachments service
+
+Keep every Storage call in one module, the same way `src/services/todos.ts` wraps
+`client.data.Todo`:
+
+```typescript title="src/services/attachments.ts"
+import { isStorageError } from '@microsoft/rayfin-storage';
+
+import { getRayfinClient } from './rayfinClient';
+
+export interface AttachmentItem {
+  path: string;
+  name: string;
+  size: number;
+  deleting: boolean;
+}
+
+// Each file lives at `<todo id>/<file name>` in the Attachment folder. The
+// folder's policy, not the path, limits every user to the files they uploaded.
+function attachmentFolder() {
+  return getRayfinClient().storage.Attachment;
+}
+
+export async function listAttachments(
+  todoId: string
+): Promise<AttachmentItem[]> {
+  const attachments: AttachmentItem[] = [];
+  let continuation: string | undefined;
+  do {
+    const page = await attachmentFolder().list(todoId, {
+      limit: 100,
+      continuation,
+    });
+    for (const item of page.items) {
+      attachments.push({
+        path: item.path,
+        name: item.name,
+        size: item.size,
+        deleting: item.status === 'Deleting',
+      });
+    }
+    continuation = page.continuation;
+  } while (continuation);
+  return attachments;
+}
+
+export async function uploadAttachment(
+  todoId: string,
+  file: File
+): Promise<void> {
+  await attachmentFolder().upload(`${todoId}/${file.name}`, file);
+}
+
+export async function downloadAttachment(
+  attachment: AttachmentItem
+): Promise<void> {
+  const result = await attachmentFolder().download(attachment.path);
+  const blob = await new Response(result.stream, {
+    headers: result.contentType
+      ? { 'Content-Type': result.contentType }
+      : undefined,
+  }).blob();
+  const url = URL.createObjectURL(blob);
+  const link = document.createElement('a');
+  link.href = url;
+  link.download = attachment.name;
+  document.body.append(link);
+  link.click();
+  link.remove();
+  setTimeout(() => URL.revokeObjectURL(url), 0);
+}
+
+export async function deleteAttachment(path: string): Promise<void> {
+  await attachmentFolder().delete(path);
+}
+
+export async function deleteAllAttachments(todoId: string): Promise<void> {
+  for (const attachment of await listAttachments(todoId)) {
+    await deleteAttachment(attachment.path);
+  }
+}
+
+export function describeStorageError(error: unknown): string {
+  if (!isStorageError(error)) {
+    return error instanceof Error ? error.message : 'Something went wrong.';
+  }
+  switch (error.code) {
+    case 'Conflict':
+      return 'This todo already has a file with that name.';
+    case 'TooLarge':
+      return 'Files can be at most 10 MB.';
+    case 'InvalidName':
+      return 'That file name cannot be stored.';
+    case 'NotFound':
+      return 'That file no longer exists.';
+    case 'PermissionDenied':
+    case 'Unauthenticated':
+      return 'Sign in again to manage files.';
+    default:
+      return error.retryable
+        ? `The request failed; try again. Correlation ID: ${error.correlationId}`
+        : `The request failed. Correlation ID: ${error.correlationId}`;
+  }
+}
+```
+
+- **Paths.** A file's path is the todo's `id` followed by the file name, so `list(todoId)`
+  returns one todo's files. Paths organize files; they grant no access — the folder's
+  `owner_id` policy does. Browser file names never contain `/`, and the SDK rejects a path
+  that breaks the [path rules](/docs/storage/files#path-rules) with `InvalidName` before it
+  sends a request.
+- **Listing.** `list()` returns at most `limit` items and a `continuation` while more remain.
+  Each item carries the server's `path`, `name`, and `size`.
+- **Deleting files.** Each listed item has a read-only `status` of `Active` or `Deleting`. A
+  `Deleting` file allows only `delete()`: the service rejects downloading it or uploading
+  over it, so the panel shows it without a download action.
+  [New in 2.1](/docs/reference/changelog#rayfin-21)
+- **Downloads.** `download()` returns a `ReadableStream`. The service turns it into a `Blob`,
+  saves it through a temporary object URL, and revokes the URL afterwards.
+- **Errors.** Storage operations throw a `StorageError` with a `code`, a `retryable` flag,
+  and a `correlationId` to include when you report a problem. See
+  [Handle Storage errors](/docs/storage/files#handle-storage-errors).
+
+## 4. Delete a todo's files with the todo
+
+Deleting a todo row does not touch Storage, so remove the todo's files first. Only
+`deleteTodo` and the new import change:
+
+```typescript title="src/services/todos.ts"
+import { getRayfinClient, isLocalBackend } from './rayfinClient';
+import { deleteAllAttachments } from './attachments';
+
+export interface TodoItem {
+  id: string;
+  title: string;
+  isCompleted: boolean;
+  createdAt: Date;
+}
+
+// Local-dev fallback: when no Fabric backend is configured, keep todos in
+// memory so the sample is fully functional without a database.
+let inMemoryTodos: TodoItem[] = [];
+
+export async function getTodos(): Promise<TodoItem[]> {
+  if (isLocalBackend()) {
+    return [...inMemoryTodos].sort(
+      (a, b) => b.createdAt.getTime() - a.createdAt.getTime()
+    );
+  }
+
+  const client = getRayfinClient();
+  const results = await client.data.Todo.select([
+    'id',
+    'title',
+    'isCompleted',
+    'createdAt',
+  ])
+    .orderBy({ createdAt: 'desc' })
+    .execute();
+  return results as TodoItem[];
+}
+
+export async function createTodo(title: string): Promise<TodoItem> {
+  if (isLocalBackend()) {
+    const todo: TodoItem = {
+      id: crypto.randomUUID(),
+      title,
+      isCompleted: false,
+      createdAt: new Date(),
+    };
+    inMemoryTodos.push(todo);
+    return todo;
+  }
+
+  const client = getRayfinClient();
+  const session = client.auth.getSession();
+  if (!session.isAuthenticated || !session.user) {
+    throw new Error('Cannot create todo: user is not authenticated.');
+  }
+  const todo = await client.data.Todo.create({
+    title,
+    isCompleted: false,
+    createdAt: new Date(),
+    user_id: session.user.id,
+  });
+  return todo as TodoItem;
+}
+
+export async function updateTodo(
+  id: string,
+  updates: Partial<Pick<TodoItem, 'title' | 'isCompleted'>>
+): Promise<void> {
+  if (isLocalBackend()) {
+    const todo = inMemoryTodos.find((t) => t.id === id);
+    if (!todo) throw new Error('Todo not found');
+    Object.assign(todo, updates);
+    return;
+  }
+
+  const client = getRayfinClient();
+  await client.data.Todo.update({ id }, updates);
+}
+
+export async function deleteTodo(id: string): Promise<void> {
+  if (isLocalBackend()) {
+    inMemoryTodos = inMemoryTodos.filter((t) => t.id !== id);
+    return;
+  }
+
+  // Delete the files first: if that fails, the todo stays and the delete can
+  // be retried, instead of leaving files that no todo points to.
+  await deleteAllAttachments(id);
+  const client = getRayfinClient();
+  await client.data.Todo.delete({ id });
+}
+```
+
+The in-memory branch, which the template's tests use, never calls Storage.
+
+The cleanup is not atomic. It deletes the files it lists when the delete starts, so a file
+whose upload finishes after that — from an upload still running in this tab, or from another
+tab — stays in Storage with no todo pointing to it. If that matters for your app, disable a
+todo's delete action while its **Files** panel is uploading.
+
+## 5. Show files on each todo
+
+The panel loads a todo's files only when the user opens it, so the list page does not make
+one Storage request per todo:
+
+```tsx title="src/components/TodoAttachments.tsx"
+import { useState, type ChangeEvent } from 'react';
+
+import {
+  deleteAttachment,
+  describeStorageError,
+  downloadAttachment,
+  listAttachments,
+  uploadAttachment,
+  type AttachmentItem,
+} from '@/services/attachments';
+
+export function TodoAttachments({ todoId }: { todoId: string }) {
+  const [open, setOpen] = useState(false);
+  const [attachments, setAttachments] = useState<AttachmentItem[]>([]);
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+
+  // Runs an optional Storage action, then reloads the list unless told not to.
+  const run = async (action?: () => Promise<void>, reload = true) => {
+    setBusy(true);
+    setError(null);
+    try {
+      if (action) await action();
+      if (reload) setAttachments(await listAttachments(todoId));
+    } catch (err) {
+      setError(describeStorageError(err));
+    } finally {
+      setBusy(false);
+    }
+  };
+
+  const handleToggle = () => {
+    if (!open) void run();
+    setOpen(!open);
+  };
+
+  const handleFileChange = (e: ChangeEvent<HTMLInputElement>) => {
+    const file = e.target.files?.[0];
+    e.target.value = '';
+    if (file) void run(() => uploadAttachment(todoId, file));
+  };
+
+  return (
+    <div className="mt-1">
+      <button
+        type="button"
+        onClick={handleToggle}
+        className="text-xs text-blue-600 hover:underline"
+      >
+        {open ? 'Hide files' : 'Files'}
+      </button>
+
+      {open && (
+        <div className="mt-2 space-y-1">
+          {attachments.map((attachment) => (
+            <div
+              key={attachment.path}
+              className="flex items-center gap-2 text-xs"
+            >
+              {attachment.deleting ? (
+                <span className="flex-1 truncate text-gray-400">
+                  {attachment.name} (deleting)
+                </span>
+              ) : (
+                <button
+                  type="button"
+                  onClick={() =>
+                    void run(() => downloadAttachment(attachment), false)
+                  }
+                  disabled={busy}
+                  className="flex-1 truncate text-left text-gray-700 hover:underline"
+                >
+                  {attachment.name}
+                </button>
+              )}
+              <button
+                type="button"
+                onClick={() => void run(() => deleteAttachment(attachment.path))}
+                disabled={busy}
+                className="text-gray-400 hover:text-red-500"
+                aria-label={`Remove ${attachment.name}`}
+              >
+                Remove
+              </button>
+            </div>
+          ))}
+
+          <label className="inline-block cursor-pointer text-xs text-blue-600 hover:underline">
+            {busy ? 'Working...' : 'Attach a file'}
+            <input
+              type="file"
+              className="hidden"
+              onChange={handleFileChange}
+              disabled={busy}
+            />
+          </label>
+
+          {error && <p className="text-xs text-red-600">{error}</p>}
+        </div>
+      )}
+    </div>
+  );
+}
+```
+
+In `src/pages/HomePage.tsx`, add this import next to the other `@/` imports:
+
+```tsx title="src/pages/HomePage.tsx"
+import { TodoAttachments } from '@/components/TodoAttachments';
+```
+
+Then replace the `TodoRow` function at the end of the same file. The new version wraps the
+title and the panel in one column and aligns the row to the top:
+
+```tsx title="src/pages/HomePage.tsx"
+function TodoRow({
+  todo,
+  onToggle,
+  onDelete,
+}: {
+  todo: TodoItem;
+  onToggle: (id: string, isCompleted: boolean) => void;
+  onDelete: (id: string) => void;
+}) {
+  return (
+    <li className="group flex items-start gap-3 rounded-xl bg-white px-4 py-3 shadow-sm border border-gray-100">
+      <button
+        onClick={() => onToggle(todo.id, todo.isCompleted)}
+        className={`mt-0.5 flex h-5 w-5 shrink-0 items-center justify-center rounded-full border-2 transition-colors ${
+          todo.isCompleted
+            ? 'border-blue-500 bg-blue-500 text-white'
+            : 'border-gray-300 hover:border-blue-400'
+        }`}
+        aria-label={todo.isCompleted ? 'Mark incomplete' : 'Mark complete'}
+      >
+        {todo.isCompleted && (
+          <svg
+            className="h-3 w-3"
+            fill="none"
+            viewBox="0 0 24 24"
+            stroke="currentColor"
+            strokeWidth={3}
+          >
+            <path
+              strokeLinecap="round"
+              strokeLinejoin="round"
+              d="M5 13l4 4L19 7"
+            />
+          </svg>
+        )}
+      </button>
+      <div className="min-w-0 flex-1">
+        <span
+          className={`text-sm ${
+            todo.isCompleted ? 'text-gray-400 line-through' : 'text-gray-900'
+          }`}
+        >
+          {todo.title}
+        </span>
+        <TodoAttachments todoId={todo.id} />
+      </div>
+      <button
+        onClick={() => onDelete(todo.id)}
+        className="text-gray-300 hover:text-red-500 transition-colors opacity-0 group-hover:opacity-100"
+        aria-label="Delete todo"
+      >
+        <svg
+          className="h-4 w-4"
+          fill="none"
+          viewBox="0 0 24 24"
+          stroke="currentColor"
+          strokeWidth={2}
+        >
+          <path
+            strokeLinecap="round"
+            strokeLinejoin="round"
+            d="M6 18L18 6M6 6l12 12"
+          />
+        </svg>
+      </button>
+    </li>
+  );
+}
+```
+
+Rows keep their `key={todo.id}`, so open panels stay open when the page reloads the list. A
+todo you toggle moves between the **To Do** and **Completed** sections, so its row remounts
+and its panel closes.
+
+## 6. Run it
+
+```bash
+npm run build
+npm test
+npm run dev
+```
+
+`npm run build` now compiles the Storage declarations first, through the `build:storage`
+script. If a `rayfin dev` session was already running, restart it: `rayfin dev` applies the
+Storage folder when it starts. To apply a later change to `Attachment.ts` without
+restarting, run `npx rayfin dev storage apply` from another terminal.
+[New in 2.0](/docs/reference/changelog#rayfin-20)
+
+Sign in, add a todo, open **Files**, and attach a file. Download it, then remove it.
+
+## 7. Deploy
+
+```bash
+npx rayfin up
+npx rayfin up status
+```
+
+`rayfin up` applies the Storage folder as part of the deploy, along with the schema and the
+built frontend. To retry or ship only Storage changes, run `npx rayfin up storage apply`.
+
+## Verify
+
+Test against the deployed app:
+
+1. Attach a file, then attach another file with the same name to the same todo. The second
+   upload fails with **This todo already has a file with that name.**
+2. Attach a file larger than 10 MB. The upload fails with **Files can be at most 10 MB.**
+3. Sign in as a second user in another browser profile. That user sees none of the first
+   user's todos or files.
+
+## Next steps
+
+- [Upload and download files](/docs/storage/files) — every Storage operation, option, and
+  error code.
+- [Storage](/docs/storage) — folder options such as `allowedContentTypes`, and what happens
+  when a folder is removed.
+- [Share todos with a team](/docs/recipes/team-todos) — share the todo list itself across a
+  team.

@@ -1,0 +1,349 @@
+---
+title: Track todo activity with Observability
+description: Send the todo app's page views and todo events to its own Application Insights resource with Rayfin Observability, then count them with rayfin telemetry query.
+appliesTo: "@microsoft/rayfin-cli >= 2.0"
+---
+
+[New in 2.0](/docs/reference/changelog#rayfin-20) [Experimental](/docs/reference/changelog#feature-status)
+
+This recipe adds usage telemetry to the app from [Build a todo app](/docs/recipes/todo-app).
+The deployed app reports page views and an event each time someone creates, completes,
+reopens, or deletes a todo, and you count those events from the CLI with KQL. It uses
+[Observability](/docs/observability), which allocates one Application Insights resource per
+deployed app.
+
+> [!WARNING]
+> Observability is experimental. The `rayfin telemetry` commands need no feature flag, but
+> allocating the Application Insights resource and querying it both require Fabric
+> service-side telemetry enablement for the target workspace; no local setting turns it on.
+> Querying also needs Write permission on the app item. The browser distribution it builds
+> on, `@microsoft/opentelemetry-browser`, is a beta release.
+>
+> Disabling telemetry and then running `rayfin up` deletes the app's Application Insights
+> resource and all telemetry collected in it. Re-enabling creates a new, empty resource.
+
+## What you'll build
+
+- Telemetry enabled in `rayfin.yml`, and an Application Insights resource that `rayfin up`
+  allocates for the app.
+- The browser SDK, started once at startup from the runtime configuration the client already
+  resolves.
+- Four fixed events — `todo.created`, `todo.completed`, `todo.reopened`, and `todo.deleted` —
+  emitted after each change succeeds.
+- KQL queries that count the events and show a daily trend.
+
+```prompt title="Track todo events in my Rayfin todo app"
+In my Rayfin 2.1 todo app created from the todoapp template, send page views and todo events to the app's Application Insights resource with Rayfin Observability.
+
+1. Run `npx rayfin telemetry enable` and confirm rayfin/rayfin.yml has services.telemetry.enabled: true. Never put a connection string or resource ID in rayfin.yml.
+2. Show me the output of `npx rayfin up --dry-run`, and run `npx rayfin up` only after I approve the target workspace.
+3. Install @microsoft/rayfin-telemetry@2.1.0 with its exact peers @microsoft/opentelemetry-browser@0.1.0-beta.2, @opentelemetry/api@1.9.1, @opentelemetry/api-logs@0.222.0, and @opentelemetry/resources@2.11.0, passing --legacy-peer-deps: in this template @microsoft/rayfin-cli already installs a newer @opentelemetry/resources, so a plain install stops with ERESOLVE.
+4. Create src/services/telemetry.ts. startTelemetry() calls initTelemetry({ runtimeConfig: getRayfinClient().runtimeConfig, serviceName: 'todo-app-frontend' }) from @microsoft/rayfin-telemetry/browser. trackTodoEvent(name) calls logs.getLogger('todo-app-frontend').emit({ eventName: name }) from @opentelemetry/api-logs. Reuse the existing client; do not create a second one.
+5. In src/main.tsx, await startTelemetry() after bootstrapAuth() and before rendering, inside try/catch so a telemetry failure never stops the app from rendering.
+6. In src/services/todos.ts, after each successful remote create, completion change, and delete, call trackTodoEvent with 'todo.created', 'todo.completed', 'todo.reopened', or 'todo.deleted'. Never send todo titles, IDs, emails, or tokens.
+7. Run `npm run build` and `npm test`, then deploy with `npx rayfin up`. After I use the deployed app, run `npx rayfin telemetry query "customEvents | where timestamp >= ago(1h) | where name startswith 'todo.' | summarize events = count() by name" --timespan PT1H` and report the counts.
+Never run `npx rayfin telemetry disable`: deploying after it deletes the Application Insights resource and its history.
+```
+
+## 1. Enable telemetry
+
+From the project root:
+
+```bash
+npx rayfin telemetry enable
+```
+
+The command prints `✅ Telemetry enabled.` and adds one block to `rayfin.yml`. It changes
+local configuration only; nothing is allocated until you deploy. Do not add a connection
+string or resource ID — Rayfin allocates and stores them for you.
+
+```yaml title="rayfin/rayfin.yml"
+id: todo-app
+name: todo-app
+version: 1.0.0
+services:
+  auth:
+    enabled: true
+    fabric:
+      enabled: true
+    allowedRedirectUris:
+      - http://localhost:5173
+  data:
+    enabled: true
+    dialect: mssql
+  staticHosting:
+    enabled: true
+    folder: dist
+    buildCommand: npm run build:fabric
+    indexDocument: index.html
+    assetAccess: protected
+  telemetry:
+    enabled: true
+```
+
+## 2. Deploy and check the connection string
+
+```bash
+npx rayfin up --dry-run
+npx rayfin up
+```
+
+The deploy allocates the app's Application Insights resource, or reuses the one it already
+allocated, and writes its connection string into the hosted `rayfin.config.json` as
+`applicationInsightsConnectionString`. A successful deploy does not prove the browser
+receives it: check the served file as described in
+[Check the connection string](/docs/observability#check-the-connection-string).
+
+Under `npm run dev`, the frontend gets its runtime configuration from the Rayfin Vite adapter,
+which serves no connection string, so telemetry stays off locally. Test telemetry against
+the deployed app.
+
+## 3. Install the browser SDK
+
+`@microsoft/rayfin-telemetry` pins its OpenTelemetry peer dependencies to exact versions. In
+the `todoapp` template, `@microsoft/rayfin-cli` — a dev dependency, and a dependency of
+`@microsoft/rayfin-local-dev` — already installs a newer `@opentelemetry/resources` at the
+top of `node_modules`, so a plain `npm install` stops with `ERESOLVE`. Install the exact
+versions with `--legacy-peer-deps`:
+
+```bash
+npm install --legacy-peer-deps @microsoft/rayfin-telemetry@2.1.0 @microsoft/opentelemetry-browser@0.1.0-beta.2 @opentelemetry/api@1.9.1 @opentelemetry/api-logs@0.222.0 @opentelemetry/resources@2.11.0
+```
+
+npm then installs the pinned `@opentelemetry/resources` at the top of `node_modules` and
+nests the newer copy under the OpenTelemetry packages that require it, so every peer
+requirement is met. Later `npm install` and `npm ci` runs need no flag.
+
+## 4. Start telemetry at startup
+
+The template's `initRayfinClient()` already creates the client from `resolveRayfinConfig()`,
+so in a deployed app `getRayfinClient().runtimeConfig` carries the connection string. Wrap
+the SDK in one module:
+
+```typescript title="src/services/telemetry.ts"
+import { initTelemetry } from '@microsoft/rayfin-telemetry/browser';
+import { logs } from '@opentelemetry/api-logs';
+
+import { getRayfinClient } from './rayfinClient';
+
+const SERVICE_NAME = 'todo-app-frontend';
+
+export type TodoEventName =
+  | 'todo.created'
+  | 'todo.completed'
+  | 'todo.reopened'
+  | 'todo.deleted';
+
+/**
+ * Start browser telemetry once per page, after bootstrapAuth() has created the
+ * client. Without a connection string, as under `npm run dev`, it logs that
+ * telemetry is off and starts nothing.
+ */
+export async function startTelemetry(): Promise<void> {
+  await initTelemetry({
+    runtimeConfig: getRayfinClient().runtimeConfig,
+    serviceName: SERVICE_NAME,
+  });
+}
+
+/** Record one todo event. Nothing is sent while telemetry is off. */
+export function trackTodoEvent(name: TodoEventName): void {
+  logs.getLogger(SERVICE_NAME).emit({ eventName: name });
+}
+```
+
+Start it in the browser entry point, after `bootstrapAuth()` creates the client and before
+React renders. A telemetry failure is logged and never stops the app from rendering:
+
+```tsx title="src/main.tsx"
+import { createRoot } from 'react-dom/client';
+
+import App from '@/App';
+import { AuthProvider } from '@/hooks/AuthContext';
+import { bootstrapAuth } from '@/services/bootstrap';
+import { startTelemetry } from '@/services/telemetry';
+
+import './main.css';
+
+const authService = await bootstrapAuth();
+
+try {
+  await startTelemetry();
+} catch (error) {
+  console.error('Browser telemetry did not start.', error);
+}
+
+createRoot(document.getElementById('root')!).render(
+  <AuthProvider authService={authService}>
+    <App />
+  </AuthProvider>
+);
+```
+
+- Without a connection string, `initTelemetry()` logs
+  `Observability is not configured for this deployment; browser telemetry is off.` and
+  resolves without starting the SDK.
+- It creates one SDK instance per page; later calls reuse it.
+- Once started, it collects page views and the events you emit, at 100% sampling. It adds
+  no Fetch/XHR, console, or error instrumentation.
+
+If your app needs consent before it collects telemetry, call `startTelemetry()` after
+consent instead.
+
+## 5. Emit todo events
+
+Emit each event after the change it describes succeeds, from the module that makes the
+change. Only the import and three calls are new:
+
+```typescript title="src/services/todos.ts"
+import { getRayfinClient, isLocalBackend } from './rayfinClient';
+import { trackTodoEvent } from './telemetry';
+
+export interface TodoItem {
+  id: string;
+  title: string;
+  isCompleted: boolean;
+  createdAt: Date;
+}
+
+// Local-dev fallback: when no Fabric backend is configured, keep todos in
+// memory so the sample is fully functional without a database.
+let inMemoryTodos: TodoItem[] = [];
+
+export async function getTodos(): Promise<TodoItem[]> {
+  if (isLocalBackend()) {
+    return [...inMemoryTodos].sort(
+      (a, b) => b.createdAt.getTime() - a.createdAt.getTime()
+    );
+  }
+
+  const client = getRayfinClient();
+  const results = await client.data.Todo.select([
+    'id',
+    'title',
+    'isCompleted',
+    'createdAt',
+  ])
+    .orderBy({ createdAt: 'desc' })
+    .execute();
+  return results as TodoItem[];
+}
+
+export async function createTodo(title: string): Promise<TodoItem> {
+  if (isLocalBackend()) {
+    const todo: TodoItem = {
+      id: crypto.randomUUID(),
+      title,
+      isCompleted: false,
+      createdAt: new Date(),
+    };
+    inMemoryTodos.push(todo);
+    return todo;
+  }
+
+  const client = getRayfinClient();
+  const session = client.auth.getSession();
+  if (!session.isAuthenticated || !session.user) {
+    throw new Error('Cannot create todo: user is not authenticated.');
+  }
+  const todo = await client.data.Todo.create({
+    title,
+    isCompleted: false,
+    createdAt: new Date(),
+    user_id: session.user.id,
+  });
+  trackTodoEvent('todo.created');
+  return todo as TodoItem;
+}
+
+export async function updateTodo(
+  id: string,
+  updates: Partial<Pick<TodoItem, 'title' | 'isCompleted'>>
+): Promise<void> {
+  if (isLocalBackend()) {
+    const todo = inMemoryTodos.find((t) => t.id === id);
+    if (!todo) throw new Error('Todo not found');
+    Object.assign(todo, updates);
+    return;
+  }
+
+  const client = getRayfinClient();
+  await client.data.Todo.update({ id }, updates);
+  if (updates.isCompleted !== undefined) {
+    trackTodoEvent(updates.isCompleted ? 'todo.completed' : 'todo.reopened');
+  }
+}
+
+export async function deleteTodo(id: string): Promise<void> {
+  if (isLocalBackend()) {
+    inMemoryTodos = inMemoryTodos.filter((t) => t.id !== id);
+    return;
+  }
+
+  const client = getRayfinClient();
+  await client.data.Todo.delete({ id });
+  trackTodoEvent('todo.deleted');
+}
+```
+
+- Each event is a named OpenTelemetry log record, and arrives in the `customEvents` table.
+- The names are fixed, and the events carry no todo title, ID, or email. Never emit tokens,
+  user content, or request bodies.
+- Until `startTelemetry()` starts the SDK — in the template's tests and under `npm run dev` —
+  `trackTodoEvent()` sends nothing.
+
+## 6. Deploy and use the app
+
+```bash
+npm run build
+npm test
+npx rayfin up
+npx rayfin up status
+```
+
+After the SDK is added, Vite can warn that a chunk is larger than 500 kB; the build still
+succeeds. Open the hosting URL that `rayfin up status` reports, sign in, and add, complete,
+reopen, and delete a few todos. In the browser network panel, look for a `POST` to an
+ingestion endpoint ending in `/v2/track`.
+
+## 7. Count the events
+
+Allow a few minutes for ingestion, then count the events by name:
+
+```bash
+npx rayfin telemetry query "customEvents | where timestamp >= ago(1h) | where name startswith 'todo.' | summarize events = count() by name | order by events desc" --timespan PT1H
+```
+
+Each row prints as one JSON object per line. An empty result means no matching rows yet, not
+that emission or ingestion failed.
+
+Show created and completed todos per day for the last week:
+
+```bash
+npx rayfin telemetry query "customEvents | where timestamp >= ago(7d) | where name in ('todo.created', 'todo.completed') | summarize events = count() by name, day = bin(timestamp, 1d) | order by day asc" --timespan P7D
+```
+
+Count page views and distinct sessions for the last day:
+
+```bash
+npx rayfin telemetry query "pageViews | where timestamp >= ago(1d) | summarize views = count(), sessions = dcount(session_Id)" --timespan P1D
+```
+
+Pass each query as one quoted argument, and keep a time filter in it: a row limit does not
+cap query cost. See [Query telemetry](/docs/observability#query-telemetry) for the options
+and table names.
+
+## Before you ship
+
+Review [Before production](/docs/observability#before-production): initialize only after any
+consent your app requires, pick a `samplingPercentage` for your volume, allow the ingestion
+host in your Content Security Policy, and decide whether the SDK may buffer unsent telemetry
+in `sessionStorage`.
+
+## Next steps
+
+- [Observability](/docs/observability) — how the resource is allocated, investigating issues
+  with KQL, and turning telemetry off.
+- [`rayfin telemetry`](/docs/reference/cli/telemetry) — every command, option, and error code.
+- [Attach files to todos](/docs/recipes/todo-attachments) and
+  [Share todos with a team](/docs/recipes/team-todos) — more features for the same app.

@@ -50,11 +50,12 @@ Fresh or forced scaffolds write:
 services:
   functions:
     enabled: true
-    path: rayfin/functions
+    buildCommand: npm run build
     auth:
       type: application
-    buildCommand: npm run build
 ```
+
+The command adds `services.functions.path` only for a location other than the default `rayfin/functions/` — one chosen with `--path`, or a detected npm workspace package — so later commands find the package there.
 
 On every run, fresh scaffold or not, the command installs dependencies, builds, and regenerates `src/types.ts`. Use it to refresh generated types without overwriting source; pass `--force` only when you want the template files replaced.
 

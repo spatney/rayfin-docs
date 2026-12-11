@@ -6,7 +6,7 @@ appliesTo: "@microsoft/rayfin-cli >= 2.0"
 
 [New in 2.0](/docs/reference/changelog#rayfin-20) [Experimental](/docs/reference/changelog#feature-status)
 
-Use Observability to see what a deployed Fabric app does in users' browsers — the pages they view and the events your code emits — and to query that telemetry from the CLI while you investigate a problem. Rayfin allocates one Application Insights resource per deployed app, gives the app its connection string at runtime, and runs your KQL queries against that resource.
+Use Observability to see what a deployed Fabric app does in users' browsers — the pages they view and the events your code emits — and to query that telemetry from the CLI while you investigate a problem. Rayfin allocates one Application Insights resource per deployed app, gives the app its connection string at runtime, and runs your KQL queries against that resource. [Track todo activity with Observability](/docs/recipes/todo-telemetry) applies it end to end to the todo app.
 
 > [!WARNING]
 > Observability is experimental. The `rayfin telemetry` commands need no feature flag, but allocating the Application Insights resource and querying it both require Fabric service-side telemetry enablement for the target workspace; no local setting turns it on. Querying also needs Write permission on the app item. The browser distribution it builds on, `@microsoft/opentelemetry-browser`, is a beta release.
@@ -115,6 +115,8 @@ npm install @microsoft/rayfin-telemetry@2.1.0 @microsoft/opentelemetry-browser@0
 ```
 
 In a Universal App project, run it from the project root with `-w @rayfin-app/frontend`. `@microsoft/rayfin-client` is a peer dependency too; your app already has it. See the [`@microsoft/rayfin-telemetry` reference](/docs/reference/sdk/rayfin-telemetry) for the full API.
+
+In a single-package project that also installs `@microsoft/rayfin-cli`, such as the `todoapp` template, the command stops with `ERESOLVE`: the CLI's own dependencies already put a newer `@opentelemetry/resources` at the top of `node_modules`, and npm does not replace it on its own. Run the same command with `--legacy-peer-deps`. npm then installs the pinned versions at the top level and nests the newer copy under the packages that require it; later `npm install` and `npm ci` runs need no flag. [Track todo activity with Observability](/docs/recipes/todo-telemetry) walks through this setup in the `todoapp` template.
 
 ## Initialize browser telemetry
 
@@ -314,6 +316,7 @@ npx rayfin up
 | Symptom | Fix |
 | --- | --- |
 | `telemetry` is not a known command | Upgrade every Rayfin package, including the CLI, to 2.1.0. The commands need no feature flag. |
+| `npm install` stops with `ERESOLVE` on `@opentelemetry/resources` | `@microsoft/rayfin-cli` is installed in the same package. Rerun the install with `--legacy-peer-deps`; see [Install the browser SDK](#install-the-browser-sdk). |
 | `enable` succeeded but the served `rayfin.config.json` has no connection string | Deploy with `rayfin up`; `enable` only edits `rayfin.yml`. If it is still missing, ask your Fabric environment operator to confirm telemetry enablement and server-written runtime configuration for the workspace. |
 | `initTelemetry()` warns that Observability is not configured | The client has no connection string. Create it with `runtimeConfig` from `resolveRayfinConfig()`, and test the deployed app rather than `npm run dev`. |
 | `initTelemetry()` warns that new options are ignored | Only the first initialization on a page counts. Reload the page to change options. |
@@ -341,7 +344,7 @@ In my Rayfin 2.0 project, set up Observability for the deployed Fabric app.
 
 1. Run `npx rayfin telemetry enable` and confirm rayfin/rayfin.yml has services.telemetry.enabled: true. Never put a connection string or resource ID in rayfin.yml.
 2. Show me the output of `npx rayfin up --dry-run`, and run `npx rayfin up` only after I approve the target workspace.
-3. In the frontend package, install @microsoft/rayfin-telemetry@2.1.0 and its exact peer versions: @microsoft/opentelemetry-browser@0.1.0-beta.2, @opentelemetry/api@1.9.1, @opentelemetry/api-logs@0.222.0, and @opentelemetry/resources@2.11.0.
+3. In the frontend package, install @microsoft/rayfin-telemetry@2.1.0 and its exact peer versions: @microsoft/opentelemetry-browser@0.1.0-beta.2, @opentelemetry/api@1.9.1, @opentelemetry/api-logs@0.222.0, and @opentelemetry/resources@2.11.0. If npm stops with ERESOLVE because @microsoft/rayfin-cli is installed in the same package, rerun the same command with --legacy-peer-deps.
 4. Make sure the existing Rayfin client is created with RayfinClient.create and the runtimeConfig returned by resolveRayfinConfig(). Reuse that client; do not create a second one.
 5. Add a browser-only startup call to initTelemetry({ runtimeConfig: client.runtimeConfig, serviceName: '<app-name>-frontend' }) from @microsoft/rayfin-telemetry/browser, outside React render and effects and after any consent the app requires. Keep the defaults: no Fetch/XHR, console, or error instrumentation.
 6. Add a temporary validation path that emits one 'observability.smoke_test' log record with logs.getLogger(...).emit from @opentelemetry/api-logs and then awaits forceFlush() on the handle.
