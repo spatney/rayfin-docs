@@ -53,6 +53,9 @@ Two transports, chosen by connector type:
 
 ## Output
 
+TypeScript consumers can import the stable [`ConnectorInvokeJsonEnvelope` types](./invoke-json-types.md) from `@microsoft/rayfin-cli` using a whole-statement `import type`.
+The previous `/json` and `/experimental/json` import paths have been removed.
+
 `--verbose` cannot be combined with `--json` — narration would break the single-object contract.
 
 Success emits `{status: 'ok', connector, operation, output}`. In non-JSON modes it prints `✅ Invoked <name>.<operation>` followed by the output.

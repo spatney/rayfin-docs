@@ -6,12 +6,12 @@ exist so that a future upstream release can be diffed mechanically rather than b
 
 | Path | Upstream | Version |
 | --- | --- | --- |
-| `rayfin-guide-2.0.0/` | `@microsoft/rayfin-guide` → `assets/docs` | 2.0.0 |
-| `sdk-docs/<package>/` | `@microsoft/<package>` → `assets/docs` | 2.0.0 |
-| `sdk-docs/rayfin-embed-host/` | `@microsoft/rayfin-embed-host` → `README.md` (no `assets/docs`) | 2.0.0 |
-| `catalog.json` | `@microsoft/rayfin-docs` → `assets/catalog.json` | 2.0.0 |
-| `SKILL.md` | `rayfin init ai-files` → `.agents/skills/rayfin/SKILL.md` | 2.0.0 |
-| `cli-assets/` | `@microsoft/rayfin-cli` → `assets/` (agent files, skills, templates) | 2.0.0 |
+| `rayfin-guide-2.1.0/` | `@microsoft/rayfin-guide` → `assets/docs` | 2.1.0 |
+| `sdk-docs/<package>/` | `@microsoft/<package>` → `assets/docs` | 2.1.0 |
+| `sdk-docs/rayfin-embed-host/` | `@microsoft/rayfin-embed-host` → `README.md` (no `assets/docs`) | 2.1.0 |
+| `catalog.json` | `@microsoft/rayfin-docs` → `assets/catalog.json` | 2.1.0 |
+| `SKILL.md` | `rayfin init ai-files` → `.agents/skills/rayfin/SKILL.md` | 2.1.0 |
+| `cli-assets/` | `@microsoft/rayfin-cli` → `assets/` (agent files, skills, templates) | 2.1.0 |
 
 `sdk-docs/` covers `rayfin-core`, `rayfin-data`, `rayfin-client`, `rayfin-auth`,
 `rayfin-auth-provider-fabric`, `rayfin-lib`, `rayfin-functions`, `rayfin-storage`,
@@ -20,11 +20,18 @@ exist so that a future upstream release can be diffed mechanically rather than b
 `rayfin-connector-kusto`), `rayfin-connector-fabric-iq-mcp`, `rayfin-app-state-fabric`,
 `rayfin-embed-host`, `rayfin-local-dev`, and `fabric-user-data-functions`.
 
-`rayfin-lib` and `rayfin-app-state-fabric` were taken from the `npm/v2.0.0` release tag:
-their 2.0.0 builds were not yet on the public registry at capture time, and the tag's
-`2.0.0-beta.1` → `2.0.0` diff is version bumps only.
+Every snapshot comes from the published 2.1.0 tarball. The 2.0.1 patch, published in
+between, changed only the guide (the "Project Rayfin" → "Rayfin" rename and a new
+`changelog/` section) and the Universal App template's capability packs; its SDK packages
+were version bumps.
 
-Captured 2026-11-12.
+The 2.1.0 guide runs ahead of the published packages in one place:
+`rayfin-guide-2.1.0/cli/connectors/invoke-json-types.md` describes
+`ConnectorInvokeJsonEnvelope` types imported from the `@microsoft/rayfin-cli` root, but
+the published 2.1.0 CLI's `dist/index.d.ts` exports only `cli`. The site does not document
+that import.
+
+Captured 2026-12-10.
 
 ## How upstream docs are distributed
 

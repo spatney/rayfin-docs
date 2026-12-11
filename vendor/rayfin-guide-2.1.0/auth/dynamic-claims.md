@@ -159,8 +159,9 @@ Commands that deploy functions send the generated contract only after the code d
 - `npx rayfin up staticapp deploy`, `npx rayfin up --exclude-services functions`, and `npx rayfin dev` keep the stored contract, because they do not change the deployed provider.
 
 The generated contract is never written into `rayfin.yml`.
-To turn issuance on or off, change `services.auth.dynamicClaims.enabled` and run any deploy: `npx rayfin up`, `npx rayfin up functions deploy`, `npx rayfin up staticapp deploy`, or `npx rayfin dev`.
-Every settings write sends the authored `enabled`, so `enabled: false` works as a kill switch for a failing provider without redeploying functions.
+To turn issuance on or off, change `services.auth.dynamicClaims.enabled` and run `npx rayfin up`, `npx rayfin up functions deploy`, or `npx rayfin dev`.
+Every settings write sends the authored `enabled`, so `enabled: false` works as a kill switch for a failing provider without redeploying functions; `npx rayfin up --exclude-services functions` applies it without touching functions.
+`npx rayfin up staticapp deploy` does not apply a change to `enabled`, because it only writes settings the first time a hosting URL is registered.
 
 When you change the provider's return shape, sign-ins can fail with `AUTH_CLAIMS_INVALID_OUTPUT` for the few seconds between the code deploy and the contract update.
 Tokens minted before the change lack the new claims, so `ctx.getClaims()` rejects them until the user refreshes.

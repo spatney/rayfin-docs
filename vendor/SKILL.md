@@ -110,6 +110,14 @@ node_modules/@microsoft/rayfin-guide/assets/docs/known-limitations.md
 
 ### Deployment
 
+- For Pro workspace commands, read the installed guide's `cli/workspace.md`.
+  No CLI feature flag is required; do not assume automatic license selection or that server-side Pro support is enabled.
+  Pro requires PostgreSQL for enabled data, no user Functions or Rayfin Storage, no anonymous data grants, and protected or embedded-only hosting.
+  `--exclude-services`, `--yes`, and `--force` never bypass those restrictions.
+  If the CLI reports `PRO_NOT_AVAILABLE`, preserve the saved IDs and retry once support is available; never assign capacity or change license type automatically.
+- Preserve `rayfin/.deployments.json` after provisioning failures and retry using its saved IDs.
+  Workspace-only checkpoints are not deployed apps.
+  If creation has no saved server-returned ID, stop for reconciliation; never recreate blindly, adopt by name, or switch license type.
 - When the user asks to "build and deploy," "make it live," or "deploy this change" (including schema-only changes like adding a column), execute the full workflow — do not present steps as instructions for the user to run manually.
 - Workflow: `rayfin login` → `rayfin up` → `rayfin up status`. `rayfin up` builds the static app, deploys it, and applies any pending schema migrations.
 - `rayfin up status` checks endpoint health — run after deployment to verify.

@@ -99,5 +99,6 @@ It can scaffold new projects, launch local infrastructure, sync schema changes, 
 - Store files with [Rayfin Storage](./storage/index.md).
 - Deploy frontends with [Static Content Hosting](./hosting/index.md).
 - Explore CLI capabilities in [CLI Guide](./cli/index.md).
+- Read the [Changelog](./changelog/index.md) and [How to upgrade to 2.0](./changelog/2.0.0/how-to-upgrade.md) before updating an existing app.
 - Learn how to manage [Deprecation Warnings](./deprecations.md).
 - Review [Known Limitations](./known-limitations.md) for current behaviors and workarounds.

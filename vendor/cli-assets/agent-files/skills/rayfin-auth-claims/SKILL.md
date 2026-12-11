@@ -332,8 +332,11 @@ and fails if `services.auth.dynamicClaims.enabled` is `true` without a provider
 or with Functions disabled. `rayfin up functions deploy` refuses to deploy code
 that removes the provider while `services.auth.dynamicClaims.enabled` is `true`.
 Every settings write sends the authored `services.auth.dynamicClaims.enabled`,
-so setting it to `false` and running any deploy is the kill switch for a
-failing provider; no functions redeploy is needed.
+so setting it to `false` and running `rayfin up` (or
+`rayfin up --exclude-services functions`) is the kill switch for a failing
+provider; no functions redeploy is needed. `rayfin up staticapp deploy` does
+not apply a change to `enabled`, because it only writes settings the first
+time a hosting URL is registered.
 
 Verify all of the following:
 

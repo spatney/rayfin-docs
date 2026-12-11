@@ -60,7 +60,7 @@ After creating the Fabric data app, open the project in VS Code and use GitHub C
    npx rayfin up
    ```
 
-   You can also use the Command Palette and select **Project Rayfin: Up: Deploy to Fabric**.
+   You can also use the Command Palette and select the Rayfin extension's **Up: Deploy to Fabric** command.
 1. Once the deployment completes, Fabric provisions your app and displays the **App URL** in the terminal output.
 1. Click the **App URL** to open your deployed application in the browser and verify your changes.
 

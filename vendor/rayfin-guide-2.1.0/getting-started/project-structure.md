@@ -105,7 +105,7 @@ After the functions pack is applied, functions uses `path: packages/functions` w
 Enabled Functions require explicit `services.functions.auth.type: application`; the disabled base configuration above may omit `auth`.
 See [Application authentication](../functions/index.md#application-authentication) for existing-app configuration and downstream permissions.
 
-The Project Rayfin repository keeps this Builder-facing workspace under `samples/universal-app/template`.
+The Rayfin repository keeps this Builder-facing workspace under `samples/universal-app/template`.
 Its parent `samples/universal-app` is only a Rush validation harness that generates an ephemeral target and links that target to repository-local SDK packages.
 The Copilot plugin bundles the inner template only; the harness and generated target are not distributed.
 

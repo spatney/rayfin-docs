@@ -246,6 +246,7 @@ npx rayfin up storage apply
 Removing a folder declaration makes the folder unavailable as soon as the apply succeeds and permanently deletes every object and its metadata in the background.
 Deleted folders cannot be restored, and the folder name cannot be reused until background cleanup finishes.
 Applying the removal of a non-empty folder requires `--force`.
+If background cleanup fails, rerun `npx rayfin up storage apply`; the service picks up pending cleanup.
 Removing the final folder declaration does not remove a previously deployed folder because empty Storage configurations are not applied.
 
 ## Operation options and results
@@ -292,6 +293,9 @@ await storage.documents.upload('reports/2026/report.pdf', pdfBytes, {
 Its `contentDisposition` value is the header returned by OneLake, or `undefined` when OneLake omits the header; the SDK does not override or synthesize it during download.
 
 `list()` returns `{ items, continuation, correlationId }`.
+Each item includes a read-only `status`: `Active` or `Deleting`, defaulting to `Active` when an older service omits it.
+For a `Deleting` file, only delete is allowed; upload/overwrite and download are rejected by the service.
+Use `item.status === 'Deleting'` to disable those actions or display deletion progress in your UI.
 
 The SDK flattens each item's server-provided `fields` onto the returned object.
 Custom metadata is therefore available directly, such as `item.team_id`.

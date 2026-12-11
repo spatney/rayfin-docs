@@ -432,3 +432,6 @@ Use `RAYFIN_PUBLIC_ITEM_ID` as the `projectId` and `RAYFIN_PUBLIC_WORKSPACE_ID` 
   Verify that `returnOrigin` matches the iframe's actual origin.
 - **State mismatch error** — The response state did not match the request.
   This can indicate a replay attack or a stale response from a previous flow.
+- **Sign-in fails after the workspace moves to another capacity** — The app still calls the backend URL from before the move, so exchanging the handoff code fails.
+  If the app passes the values from `resolveRayfinConfig()` to `RayfinClient.create({ baseUrl, publishableKey, runtimeConfig, auth: browserSession() })`, the SDK re-reads `rayfin.config.json` and retries once with the new backend URL.
+  If sign-in still fails, or the app passes `VITE_RAYFIN_API_URL` to `RayfinClient.create()` directly, redeploy with `npx rayfin up` to pick up the new backend URL.

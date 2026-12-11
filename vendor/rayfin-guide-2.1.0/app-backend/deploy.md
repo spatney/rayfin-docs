@@ -60,7 +60,14 @@ If you are not signed in, the CLI launches an interactive login flow automatical
 
 ### Prepare Fabric capacity
 
-Before creating the Rayfin item, `rayfin up` checks whether the target workspace already has Fabric capacity.
+For Pro deployments, see [Pro workspaces](../cli/workspace.md).
+`rayfin workspace create --type pro` records only a workspace, while `rayfin up --type pro` creates a missing workspace and deploys the app.
+No CLI feature flag is required; the target environment must enable server-side Pro support.
+Pro uses no capacity assignment and requires PostgreSQL data, no user Functions or Rayfin Storage, no anonymous data grants, and protected or embedded-only static hosting.
+Compatibility is checked before provisioning, but the service can still reject admission later.
+Keep saved IDs for recovery; never recreate after an unknown creation outcome.
+
+For the capacity-backed path, before creating the Rayfin item, `rayfin up` checks whether the target workspace already has Fabric capacity.
 If the workspace reports an assigned capacity, Rayfin uses it without changing or reevaluating the assignment.
 
 On a first interactive deployment without a workspace target or `--capacity-id`, Rayfin asks you to choose:
@@ -121,12 +128,15 @@ The `--yes` option also approves reuse of an existing same-named item, so use it
 
 The command performs these steps in order:
 
+1. **Prepares the data configuration locally**, so the generated permissions and payload are known before deployment.
 1. **Creates a Rayfin item** in your Fabric workspace (or reuses the existing one on subsequent deploys).
 1. **Retrieves the publishable key** from the remote service.
 1. **Syncs runtime settings** from your `rayfin.yml` to the remote service, including auth configuration and service flags.
 1. **Applies the database schema** generated from your TypeScript data model decorators.
+1. **Records runtime coordinates** in `rayfin/.deployments.json` and merges `RAYFIN_PUBLIC_*` variables into `rayfin/.env` before the frontend build.
 1. **Builds and deploys static content** if `staticHosting` is enabled in `rayfin.yml` — runs your build command, packages the output folder into a ZIP, and uploads it.
-1. **Persists deployment details** to `rayfin/.deployments.json` and merges `RAYFIN_PUBLIC_*` variables into `rayfin/.env` for subsequent deploys.
+
+The Pro path distinguishes these recovery checkpoints from successful deployment completion.
 
 After deployment, the CLI prints:
 

@@ -35,6 +35,23 @@ udf.func(
 The handler's typed parameters and return type are extracted into `types.ts` so the frontend can call the function type-safely.
 `Promise<T>` return types are unwrapped to `T` in the generated schema.
 
+### Unique function names
+
+Each exposed name passed to `udf.func()` must be unique across the functions project's source files.
+Names are compared exactly and case-sensitively, matching the deployment service.
+Avoid names that differ only by case, such as `listUsers` and `ListUsers`.
+Although deployment metadata validation treats these as distinct, the local Azure Functions host compares HTTP routes case-insensitively, causing a route conflict during `rayfin dev`.
+Unrelated local helpers with the same name do not conflict.
+
+Duplicate registrations block `rayfin up` (including `--dry-run`) and function metadata generation for deployment.
+Type generation also reports duplicate registrations, including during `rayfin dev`.
+During development, the type-generation watcher reports the error and retries when you edit the source.
+The error identifies the duplicate name and conflicting source locations.
+Rename or remove the duplicate registrations, then rerun the command.
+Rayfin does not silently remove or rename your registrations.
+If the app declares an `udf.authClaims()` provider, only one registration is allowed.
+`rayfin up --exclude-services functions` skips the functions preflight because it does not deploy function metadata.
+
 ## Accessing data and request context
 
 To read your data, tokens, or logging from inside a function, declare a `RayfinContext` parameter.

@@ -188,6 +188,7 @@ The development command rejects `--provider docker` because Storage has no local
 Removing a folder declaration makes the folder unavailable as soon as the apply succeeds and permanently deletes every object and its metadata in the background.
 Deleted folders cannot be restored, and the folder name cannot be reused until background cleanup finishes.
 Applying the removal of a non-empty folder requires `--force`.
+If background cleanup fails, rerun `npx rayfin up storage apply`; the service picks up pending cleanup.
 Removing the final folder declaration does not remove a previously deployed folder because empty Storage configurations are not applied.
 
 ## Use the typed client
@@ -216,3 +217,7 @@ const result = await client.storage['profile-images'].download(
 ```
 
 Read the `@microsoft/rayfin-storage` package documentation for complete operation options, result types, and error codes.
+
+List results include each file's read-only `status`: `Active` or `Deleting`, defaulting to `Active` when omitted by the service.
+A `Deleting` file permits only delete; the service rejects upload/overwrite and download.
+Use `item.status === 'Deleting'` to tailor your UI and disable unavailable actions.

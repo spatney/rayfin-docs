@@ -3,7 +3,7 @@ sidebar_position: 5
 title: Create app with CLI
 ---
 
-Project Rayfin is a modern **Backend-as-a-Service (BaaS)** platform that helps teams build and ship applications faster.
+Rayfin is a modern **Backend-as-a-Service (BaaS)** platform that helps teams build and ship applications faster.
 It provides ready-to-use backend infrastructure so you can focus on the product experience.
 
 ## Create an app from template
