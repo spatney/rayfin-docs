@@ -158,6 +158,8 @@ async function checkRootAssets() {
 }
 
 /**
+ * Host routes must be unique the way Azure Static Web Apps compares them —
+ * case-insensitively and ignoring a trailing slash — or it refuses the whole deploy.
  * A redirect must land on a page that shipped, and must not shadow one: a page that
  * still renders at a redirected route would become unreachable.
  */
@@ -169,9 +171,14 @@ async function checkRedirects(routes: string[]): Promise<number> {
     routes?: { route: string; redirect?: string }[];
   };
   const pages = new Set(routes);
+  const seen = new Set<string>();
   let count = 0;
 
   for (const { route, redirect } of config.routes ?? []) {
+    const key = route.toLowerCase().replace(/(.)\/$/, '$1');
+    if (seen.has(key)) errors.push(`staticwebapp.config.json repeats the route ${route}`);
+    seen.add(key);
+
     if (!redirect) continue;
     count += 1;
 

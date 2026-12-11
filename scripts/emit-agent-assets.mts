@@ -80,11 +80,14 @@ const MOVED_ROUTES: Record<string, string> = {
   '/docs/deploy/secrets': '/docs/functions/secrets',
 };
 
-/** Each moved page as `[from, to]` pairs: the page, its trailing-slash form, and its mirror. */
+/**
+ * Each moved page as `[from, to]` pairs: the page and its mirror. Hosts normalize a
+ * trailing slash themselves, and Azure Static Web Apps rejects a second route that
+ * differs only by one.
+ */
 function movedPaths(): [string, string][] {
   return Object.entries(MOVED_ROUTES).flatMap(([from, to]): [string, string][] => [
     [from, to],
-    [`${from}/`, to],
     [`${from}.md`, `${to}.md`],
   ]);
 }
